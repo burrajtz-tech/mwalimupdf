@@ -1,0 +1,1 @@
+ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS payment_methods jsonb NOT NULL DEFAULT '[]'::jsonb, ADD COLUMN IF NOT EXISTS payment_note text NOT NULL DEFAULT '';

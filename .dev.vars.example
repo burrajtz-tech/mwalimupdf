@@ -1,0 +1,4 @@
+# Optional local Worker preview with a dedicated test Supabase project.
+# Copy this file to .dev.vars. Never commit the file or paste real keys into this example.
+SUPABASE_SERVICE_ROLE_KEY=
+# LOVABLE_API_KEY=

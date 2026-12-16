@@ -1,0 +1,2 @@
+ALTER TABLE public.app_settings
+  ADD COLUMN teacher_sms_template text NOT NULL DEFAULT 'Habari MWL. {{teacher}}, Karibu mwalimupdf.online/recover. Document yako ipo tayari.\nRefresh page au\nJaza namba {{phone}} na {{school}}\nKurecover document yako mwalimupdf.online/recover';

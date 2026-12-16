@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 340" font-family="Arial, sans-serif">
+ <defs><linearGradient id="bg" x2="1" y2="0"><stop offset="0.000" stop-color="#c5e2f6"/><stop offset="1.000" stop-color="#a6d2f3"/></linearGradient><linearGradient id="paper" x2="1" y2="0"><stop offset="0.000" stop-color="#fbfbfa"/><stop offset="0.500" stop-color="#ffffff"/><stop offset="1.000" stop-color="#f5f5f5"/></linearGradient><linearGradient id="steel" x2="1" y2="0"><stop offset="0.000" stop-color="#454347"/><stop offset="0.143" stop-color="#9c9d9c"/><stop offset="0.286" stop-color="#d8d9d7"/><stop offset="0.429" stop-color="#faf9f4"/><stop offset="0.571" stop-color="#77797b"/><stop offset="0.714" stop-color="#d6d7d7"/><stop offset="0.857" stop-color="#f7f7f7"/><stop offset="1.000" stop-color="#636263"/></linearGradient><linearGradient id="clip" x2="0" y2="1"><stop offset="0.000" stop-color="#222324"/><stop offset="0.200" stop-color="#fbfbfb"/><stop offset="0.400" stop-color="#999a99"/><stop offset="0.600" stop-color="#efefef"/><stop offset="0.800" stop-color="#ababab"/><stop offset="1.000" stop-color="#464648"/></linearGradient><filter id="shadow" x="-50%" y="-50%" width="200%" height="220%">
+ <feDropShadow dx="8" dy="12" stdDeviation="10" flood-color="#202536" flood-opacity=".24"/>
+ <feDropShadow dx="2" dy="3" stdDeviation="2" flood-color="#1b2433" flood-opacity=".23"/>
+ </filter>
+ <filter id="lift" x="-100%" y="-100%" width="300%" height="350%"><feDropShadow dx="2" dy="4" stdDeviation="2.5" flood-color="#23222b" flood-opacity=".32"/></filter>
+ <pattern id="grain" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M1 0v1h1v1" fill="none" stroke="white" opacity=".09"/></pattern>
+ <linearGradient id="folder" x2="1" y2="0"><stop offset="0.000" stop-color="#0077d6"/><stop offset="0.500" stop-color="#409beb"/><stop offset="1.000" stop-color="#0268bd"/></linearGradient><linearGradient id="binder" x2="1" y2="0"><stop offset="0.000" stop-color="#0059a6"/><stop offset="0.333" stop-color="#208ce2"/><stop offset="0.667" stop-color="#0071c7"/><stop offset="1.000" stop-color="#024992"/></linearGradient><linearGradient id="black" x2="1" y2="0"><stop offset="0.000" stop-color="#0d1015"/><stop offset="0.333" stop-color="#373d45"/><stop offset="0.667" stop-color="#212933"/><stop offset="1.000" stop-color="#070a10"/></linearGradient></defs>
+ <g transform="translate(73 86) rotate(-10)" filter="url(#shadow)">
+ <path d="M12 0H137L155 18H383Q395 18 395 30V490H0V12Q0 0 12 0" fill="#0062bb"/>
+ <rect x="1" y="26" width="396" height="491" rx="9" fill="url(#folder)"/>
+ <g transform="translate(32 34) rotate(-3 164 220)" filter="url(#lift)">
+  <rect width="353" height="453" fill="#eef0f2"/>
+  <rect width="353" height="460" transform="rotate(5 168 248)" fill="#fff"/>
+ </g>
+ <g transform="translate(31 26) rotate(1.5 170 222)">
+  <rect width="349" height="454" fill="url(#paper)"/>
+  <rect width="9" height="454" fill="#c4ccd9" opacity=".25"/>
+  <path d="M20 28H330" stroke="#18447a" stroke-width="1.5"/>
+  <text x="174" y="73" fill="#112e58" text-anchor="middle" font-weight="bold" font-size="26">SCHEME OF WORK</text>
+  <path d="M20 92H330" stroke="#18447a" stroke-width="1.5"/>
+  <g fill="#465774" font-weight="bold" font-size="8">
+    <text x="21" y="114">SCHOOL</text><text x="182" y="114">SUBJECT</text>
+    <text x="21" y="134">CLASS</text><text x="182" y="134">YEAR</text>
+  </g>
+  <path stroke="#95a4b1" fill="none" d="M63 114H162M228 114H329M63 134H162M228 134H329"/>
+  <rect x="20" y="154" width="309" height="27" fill="#174d88"/>
+  <g fill="white" font-size="7" font-weight="bold"><text x="26" y="170">Month</text><text x="68" y="170">Week</text><text x="119" y="170">Competence</text><text x="221" y="170">Learning activities</text></g>
+  <path d="M20 181h309 M20 209h309 M20 237h309 M20 265h309 M20 293h309 M20 321h309 M20 349h309 M20 377h309 M20 405h309" stroke="#a1b2c2" fill="none" stroke-width="1"/>
+  <path stroke="#a1b2c2" stroke-width="1" d="M20 181V411M62 181V411M96 181V411M181 181V411M329 181V411" />
+ </g>
+ <rect width="27" height="475" y="25" rx="3" fill="url(#binder)"/>
+ <path d="M80 41V80Q80 86 74 86Q68 86 68 80V13Q68 4 77 4Q86 4 86 13V29" stroke="url(#steel)" stroke-width="4.2" fill="none" filter="url(#lift)"/>
+</g><g transform="translate(516 69) rotate(10)" filter="url(#lift)">
+ <rect x="3" y="0" width="11" height="21" rx="4" fill="url(#steel)"/>
+ <rect y="11" width="17" height="270" rx="8" fill="url(#black)"/>
+ <rect x="0" y="93" width="17" height="7" fill="url(#steel)"/>
+ <rect x="1" y="101" width="15" height="1" fill="#bbb"/>
+ <path d="M2 275H15L10 302H7Z" fill="url(#steel)"/>
+ <path d="M7 302H10L9 306H8Z" fill="#171819"/>
+ <rect x="7" y="15" width="8" height="77" rx="3" fill="url(#steel)"/>
+ </g>
+</svg>

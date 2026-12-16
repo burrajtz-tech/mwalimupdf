@@ -1,0 +1,1 @@
+ALTER TABLE public.document_orders ADD COLUMN IF NOT EXISTS options jsonb NOT NULL DEFAULT '{}'::jsonb;
