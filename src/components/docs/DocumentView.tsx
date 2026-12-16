@@ -1,3 +1,4 @@
+import { lessonRemarks } from "@/lib/lesson-guide";
 import { stageText as defaultStages } from "@/lib/lesson-defaults";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -675,18 +676,11 @@ function Scheme(props: PlannedProps) {
 }
 
 function Reflection({ item, language }: { item: Item; language: DocumentLanguage }) {
-  const t = (s: string) => docLabel(s, language);
-  const supplied = weeklyData(item.document_data)?.lesson_remarks?.trim();
   return (
-    <div className="mt-2" style={{ lineHeight: 1.55 }}>
-      <p>
-        <b>{t("Remarks")}</b>
-        {supplied ? " " + oneCell(supplied) : ""}
-      </p>
-      <p>{t("Strengths shown in the work")} ________________________________________________</p>
-      <p>{t("Where learners need support")} ________________________________________________</p>
-      <p>{t("Feedback and next teaching step")} _____________________________________________</p>
-    </div>
+    <p className="mt-2" style={{ lineHeight: 1.55 }}>
+      <b>{docLabel("Remarks", language)}</b>{" "}
+      {lessonRemarks(item.specific_activities, language === "sw", item.main_activity)}
+    </p>
   );
 }
 

@@ -167,3 +167,16 @@ it("exports topics from the original seed data as complete teaching weeks", () =
   expect(imported.classes[0]?.rows).toHaveLength(3);
   expect(imported.classes[0]?.rows.reduce((n, row) => n + row.periods, 0)).toBe(12);
 });
+
+it("accepts standardized SOW/LP headers and reads the period timing without an objective column", () => {
+  const sheet = fixture["FORM I"].map((row, i) =>
+    row
+      .filter((_, j) => j !== 15)
+      .map((cell, j) => (i === 0 ? (j < 9 ? "SOW " : j < 16 ? "LP " : "") + cell : cell)),
+  );
+  const result = parse({ INFO: fixture.INFO, "FORM I": sheet, "DARASA LA NNE": [sheet[0]!] });
+  expect(result.errors).toEqual([]);
+  const periods = result.classes[0]!.rows[0]!.document_data.periods;
+  expect(periods[0]!.stages[0]!.teach).toContain("meaning and branches");
+  expect(periods[0]!.stages.map((s) => s.minutes)).toEqual([5, 20, 10, 5]);
+});

@@ -221,10 +221,21 @@ function planSession(
   minutes: number,
   subject: string,
   early: boolean,
+  previous: string,
 ): Lesson {
   if (lesson.stageContent) return lesson;
   const it = lesson.item;
-  const plan = teachingPlan(it, subject, sw, index, count, early, it.id.startsWith("orientation-"));
+  const plan = teachingPlan(
+    it,
+    subject,
+    sw,
+    index,
+    count,
+    early,
+    it.id.startsWith("orientation-"),
+    previous,
+    lesson.no - 1,
+  );
   const stages = lessonStages(lesson.periods, minutes);
   const stageContent: StageContent[] = stages.map((stage, i) => ({
     ...stage,
@@ -234,7 +245,7 @@ function planSession(
     ...lesson,
     item: {
       ...it,
-      specific_activities: [plan.activity],
+      specific_activities: plan.activity.split("\n"),
       resources: plan.resources,
       methods: plan.methods,
       assessment: plan.tools,
@@ -313,6 +324,7 @@ export function makeProgramme(input: ProgrammeInput) {
     sizes.set(key, (sizes.get(key) ?? 0) + 1);
   }
   const source = new Map(scheduled.map((r) => [r.id, r]));
+  let priorActivity = "";
   const lessons = raw.map((l) => {
     const id = l.item.id,
       index = next.get(id) ?? 0;
@@ -320,7 +332,18 @@ export function makeProgramme(input: ProgrammeInput) {
     // The block planner sequences all the source tasks, so do not apply the
     // older two-at-a-time activity rotation a second time.
     const session = l.stageContent ? l : { ...l, item: source.get(id)! };
-    return planSession(session, index, sizes.get(id)!, sw, minutes, subject, early);
+    const planned = planSession(
+      session,
+      index,
+      sizes.get(id)!,
+      sw,
+      minutes,
+      subject,
+      early,
+      priorActivity,
+    );
+    priorActivity = planned.item.specific_activities.at(-1) ?? "";
+    return planned;
   });
   const byWeek = new Map<string, SchemeRow>();
   for (const l of lessons) {

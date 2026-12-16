@@ -106,13 +106,15 @@ describe("Revised curriculum document guidance", () => {
     expect(html).toContain("Example class text (2024)");
     expect(html).toContain("Term");
   });
-  it("leaves presence and reflection for the teacher", () => {
+  it("leaves attendance and outcome counts for the teacher", () => {
     const html = render("lesson_plan");
     expect(html).toContain("Realisation");
-    expect(html).toContain("Strengths shown in the work");
-    expect(html).toContain("Feedback and next teaching step");
+    expect(html).toContain(
+      "_____ out of _____ students were able to explain safety practices in sports",
+    );
+    expect(html).not.toContain("Feedback and next teaching step");
     expect(html).not.toContain("Most students");
-    expect(html).not.toContain("remedial measures");
+    expect(html).toContain("Subsequent remedial measures");
     expect(html).toMatch(/>15<\/td>(?:<td[^>]*><\/td>){3}/);
   });
   it("uses the Kiswahili model and a familiar local task", () => {
@@ -123,7 +125,7 @@ describe("Revised curriculum document guidance", () => {
       "Kuendeleza ujenzi wa umahiri",
       "Kubuni",
       "Tathmini",
-      "Mrejesho",
+      "Wanafunzi _____ kati ya _____ waliweza",
       "Kuoanisha alama",
     ])
       expect(html).toContain(label);
@@ -202,5 +204,39 @@ describe("Revised curriculum document guidance", () => {
     expect(
       programmeItems([{ ...row, document_data: { ...data, lesson_remarks: "Teacher notes" } }]),
     ).toHaveLength(1);
+  });
+});
+
+describe("Workbook-based lesson stages and outcomes", () => {
+  it("uses both selected tasks once in the double lesson", () => {
+    const html = render("lesson_plan", [
+      {
+        ...item,
+        main_activity: "Explore plants",
+        specific_activities: [
+          "Describe the parts of a leaf.",
+          "Explain how leaves exchange gases.",
+        ],
+      },
+    ]);
+    expect(html).toContain(
+      "_____ out of _____ students were able to describe the parts of a leaf and explain how leaves exchange gases.",
+    );
+    expect(html).not.toContain("Physics");
+  });
+  it("connects a new task to the preceding activity and gives the class a practical check", () => {
+    const plan = makeProgramme({
+      ...input,
+      subject: "Mathematics",
+      items: [
+        { ...item, main_activity: "Explain the meaning of mathematics" },
+        { ...item, id: "second", main_activity: "Identify branches of mathematics" },
+      ],
+    });
+    const stages = plan.lessons[1]!.stageContent!;
+    expect(stages[0]?.teach).toContain("Explain the meaning of mathematics");
+    expect(stages[1]?.teach).toContain("branches of mathematics");
+    expect(stages[2]?.learn).toContain("Classify");
+    expect(stages[3]?.assess).toContain("Marking guide");
   });
 });

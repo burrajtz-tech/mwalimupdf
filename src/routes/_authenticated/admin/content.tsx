@@ -230,8 +230,9 @@ function Content() {
     <div className="space-y-4">
       <h1 className="page-title">Content</h1>
       <p className="text-sm text-muted-foreground">
-        Upload a syllabus workbook or a weekly template. In syllabus workbooks, each activity
-        appears once. The calendar distributes the planned periods across teaching weeks.
+        Upload a syllabus workbook, a standardized 29-column workbook or a weekly template. In
+        syllabus workbooks, each activity appears once. The calendar distributes the planned periods
+        across teaching weeks.
       </p>
       <div className="flex flex-wrap gap-3">
         <ClassFilter classes={catalog?.classes} value={grade} onChange={setGrade} />

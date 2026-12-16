@@ -221,18 +221,15 @@ export function buildLessons(
           ? stageNames.map((name, index) => ({
               name,
               minutes: selected.reduce((sum, s) => sum + (s.stages[index]?.minutes ?? 0), 0),
-              teach: selected
-                .map((s) => s.stages[index]?.teach)
-                .filter(Boolean)
-                .join("\n"),
-              learn: selected
-                .map((s) => s.stages[index]?.learn)
-                .filter(Boolean)
-                .join("\n"),
-              assess: selected
-                .map((s) => s.stages[index]?.assess)
-                .filter(Boolean)
-                .join("\n"),
+              teach: [...new Set(selected.map((s) => s.stages[index]?.teach).filter(Boolean))].join(
+                "\n",
+              ),
+              learn: [...new Set(selected.map((s) => s.stages[index]?.learn).filter(Boolean))].join(
+                "\n",
+              ),
+              assess: [
+                ...new Set(selected.map((s) => s.stages[index]?.assess).filter(Boolean)),
+              ].join("\n"),
             }))
           : undefined;
         const join = (key: "activity" | "resources" | "reference" | "objective") =>

@@ -219,6 +219,12 @@ export function parseWeeklyWorkbook(
   const names = new Map(registered.map((c) => [norm(worksheetName(c.name)), c]));
   for (const [name, cells] of Object.entries(sheets)) {
     if (name === infoName) continue;
+    // Standardized workbooks include empty sheets for the other school levels.
+    const standardized = WEEKLY_HEADERS.filter((_, i) => i !== 15).every((h, i) => {
+      const prefix = i < 9 ? "SOW " : i < 16 ? "LP " : "";
+      return norm(str(cells[0]?.[i])) === norm(prefix + h);
+    });
+    if (standardized && !cells.slice(1).some((row) => row.some((v) => str(v)))) continue;
     const cl = names.get(norm(worksheetName(name)));
     if (!cl) {
       result.errors.push(`${name}: worksheet is not a registered class.`);
@@ -239,12 +245,13 @@ export function parseWeeklyWorkbook(
       continue;
     }
     if (
+      !standardized &&
       !syllabus &&
       !legacy &&
       WEEKLY_HEADERS.some((h, i) => norm(str(cells[0]?.[i])) !== norm(h))
     ) {
       result.errors.push(
-        `${name}: expected the supplied 30-column template headers or the syllabus activity headers in their original order.`,
+        `${name}: expected the standardized 29-column or original 30-column template headers or the syllabus activity headers in their original order.`,
       );
       continue;
     }
@@ -437,7 +444,9 @@ export function parseWeeklyWorkbook(
       continue;
     }
     for (const { row, line } of body) {
-      const get = (i: number) => str(row[i]);
+      // LP Time follows References directly in the 29-column workbook.
+      const get = (i: number) =>
+        standardized && i === 15 ? "" : str(row[standardized && i > 15 ? i - 1 : i]);
       main = get(0) || main;
       specific = get(1) || specific;
       lessonMain = get(9) || lessonMain || main;

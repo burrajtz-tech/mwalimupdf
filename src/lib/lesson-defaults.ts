@@ -1,3 +1,4 @@
+import { guidedStages } from "./lesson-guide.ts";
 import type { ImportRow } from "./content-import";
 import { cleanTopic, learningTask, type Task } from "./learning-activities.ts";
 import {
@@ -6,7 +7,6 @@ import {
   orientationPlan,
   sentenceCase,
   sportSafety,
-  step,
   type TeachingPlan,
 } from "./iddr.ts";
 export { stripNumbering } from "./learning-activities.ts";
@@ -350,6 +350,8 @@ export function teachingPlan(
   count: number,
   early = false,
   baseline = false,
+  previous = "",
+  number = index,
 ): TeachingPlan {
   const main = cleanTopic(it.main_activity);
   if (baseline) {
@@ -394,11 +396,32 @@ export function teachingPlan(
     ? earlyTask(main, index, count, sw, subject)
     : learningTask(main, index, count, sw, it.assessment || "");
   if (supplied) {
-    const choice = it.specific_activities[index % it.specific_activities.length]!;
+    const perSession = it.specific_activities.length / count;
+    const choice =
+      perSession > 1
+        ? it.specific_activities
+            .slice(
+              Math.floor(index * perSession),
+              index === count - 1
+                ? it.specific_activities.length
+                : Math.floor((index + 1) * perSession),
+            )
+            .join("\n")
+        : it.specific_activities[index % it.specific_activities.length]!;
     const steps = Math.ceil(count / it.specific_activities.length);
     task =
       steps === 1
-        ? { ...task, activity: cleanTopic(choice) + "." }
+        ? {
+            ...task,
+            topic: learningTask(choice, 0, 1, sw).topic,
+            activity: choice
+              .split("\n")
+              .map((a) => cleanTopic(a) + ".")
+              .join("\n"),
+            evidence: sw
+              ? "Mwanafunzi anatekeleza kazi kwa usahihi."
+              : "The learner completes the stated task accurately and explains one step.",
+          }
         : learningTask(choice, Math.floor(index / it.specific_activities.length), steps, sw);
   }
   const { activity, topic, evidence } = task;
@@ -428,96 +451,12 @@ export function teachingPlan(
   const lessonMethods = methods.length
     ? methods.join(", ") + ". " + profile.method
     : profile.method;
-  const prior = sw
-    ? [
-        [
-          "Onesha mfano ukitumia " + example + ". Uliza wanachojua kuhusu “" + topic + "”.",
-          "Eleza unachotambua na uliza swali moja.",
-          "Mwanafunzi anataja jambo linalohusiana na mfano na kuuliza swali.",
-        ],
-        [
-          "Toa mfano kuhusu “" + topic + "”. Wanafunzi watabiri matokeo kabla ya majadiliano.",
-          "Toa utabiri na ueleze sababu moja kwa mwenzako.",
-          "Utabiri unahusiana na mfano na una sababu moja.",
-        ],
-        [
-          "Omba wanafunzi wakumbuke walichojifunza kuhusu “" +
-            topic +
-            "”. Uliza sehemu inayowatatiza.",
-          "Taja mfano mmoja na jambo linalohitaji ufafanuzi.",
-          "Mfano uliotolewa unaonesha uelewa wa awali na hitaji la kujifunza.",
-        ],
-      ]
-    : [
-        [
-          "Show an example using " +
-            example +
-            ". Ask what learners already know about “" +
-            topic +
-            "”.",
-          "Describe what you notice and pose one question.",
-          "The learner names a relevant feature and asks a question about it.",
-        ],
-        [
-          "Give an example related to “" + topic + "”. Ask for a prediction before discussing it.",
-          "Make a prediction and explain your reason to a partner.",
-          "The learner gives a prediction supported by one relevant observation.",
-        ],
-        [
-          "Ask pairs to recall a familiar example related to “" +
-            topic +
-            "”. Invite a point of uncertainty.",
-          "Give one example and identify a detail you need to check.",
-          "The example reveals prior understanding and a specific question for investigation.",
-        ],
-      ];
-  const intro = prior[index % prior.length]!;
-  const review = sw
-    ? [
-        [
-          "Toa kazi binafsi na mrejesho kuhusu hatua iliyowatatiza wanafunzi.",
-          "Fanya kazi kwa mfano mwingine. Jihakiki na uoneshe sehemu uliyoboresha.",
-          "Kazi binafsi inatimiza kigezo cha somo na inaonesha marekebisho sahihi.",
-        ],
-        [
-          "Waombe wanafunzi wabadilishane kazi na kutoa pendekezo moja la kuboresha.",
-          "Hakiki kazi ya mwenzako, kisha rekebisha jibu lako na ueleze sababu.",
-          "Pendekezo linahusu kigezo cha kazi na marekebisho yametolewa kwa sababu sahihi.",
-        ],
-      ]
-    : [
-        [
-          "Set an individual exit task using a fresh example. Give feedback on one missed step.",
-          "Try it alone. Check your answer against the criterion and mark one improvement.",
-          "The learner explains a correction or verifies the answer against the agreed criterion.",
-        ],
-        [
-          "Ask partners to exchange responses and give one specific suggestion. Check the revisions.",
-          "Check a partner’s work, then revise your own response and explain the change.",
-          "The feedback identifies a relevant feature and the learner justifies the revision.",
-        ],
-      ];
-  const exit = review[index % 2]!;
   return {
     activity,
     resources,
     methods: lessonMethods,
     tools: profile.tools,
-    steps: {
-      Introduction: step(intro[0]!, intro[1]!, intro[2]!),
-      "Competence development": step(
-        (sw
-          ? "Rekebisha dhana potofu iliyojitokeza. "
-          : "Address a misconception from the opening responses. ") + profile.investigate,
-        activity +
-          (sw
-            ? " Linganisha kazi yako na ya mwenzako na ueleze sababu."
-            : " Compare your work with a partner and explain your reasoning."),
-        evidence,
-      ),
-      Design: step(profile.apply, profile.create, profile.criterion),
-      Realization: step(exit[0]!, exit[1]!, exit[2]!),
-    },
+    steps: guidedStages(activity, topic, evidence, example, profile, sw, number, previous),
   };
 }
 
