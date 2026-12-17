@@ -1,5 +1,15 @@
 # Deploy MwalimuPDF on Cloudflare
 
+## Cloudflare Pages at mwalimupdf.pages.dev
+
+Connect the repository root on branch `main`. Select framework preset **None**, build command `npm run build:pages`, output directory `dist` and Node.js 24. The standard `npm run build` also selects Pages when Cloudflare sets `CF_PAGES=1`. The build produces a Pages Function in advanced mode and static assets. The root `wrangler.jsonc` configures Browser Run and Node compatibility.
+
+Set `SUPABASE_SERVICE_ROLE_KEY` as an encrypted production secret under Settings → Variables and Secrets. Redeploy after changing it. The original project's public URL and publishable key are in `build/pages-public.json`. To change projects, override both public variables together. Verify the database migrations and allow the production site and its `/reset-password` redirect in Supabase Auth. Local preview records are excluded.
+
+Test with `npm run build:pages` followed by `npx wrangler pages dev dist`. Never publish the repository root or a Node build as static files.
+
+## Separate deployment to Workers
+
 Use **Cloudflare Workers with Static Assets** for the TanStack Start application. The server renders pages, checks document access and handles payment submissions. A static upload of the browser files alone cannot perform those functions. Hosted Supabase supplies PostgreSQL and authentication. Cloudflare Browser Run renders watermarked previews.
 
 ## 1. Set up Workers Builds
@@ -8,7 +18,7 @@ In **Workers & Pages**, create a **Worker** and connect the GitHub repository. S
 
 | Cloudflare setting | Value |
 | --- | --- |
-| Worker name | `mwalimupdf`, matching `wrangler.jsonc` |
+| Worker name | `mwalimupdf`, matching `wrangler.worker.jsonc` |
 | Root directory | Repository root, shown as `/` or blank |
 | Build environment | Node.js 24 LTS, specified in `.nvmrc` |
 | Package manager | npm with the committed `package-lock.json` |
@@ -20,7 +30,7 @@ In **Workers & Pages**, create a **Worker** and connect the GitHub repository. S
 | Static asset directory | `dist/client/` |
 | Generated deployment configuration | `dist/server/wrangler.json` |
 
-The deploy script runs `wrangler deploy --config dist/server/wrangler.json`. The Vite plugin writes this file with both output paths. Build and deploy from the same checkout. The Node build and Cloudflare build each replace `dist/`. Run the Cloudflare build last. If the dashboard requires a Pages build output directory, return to the Worker setup.
+The deploy script runs `wrangler deploy --config dist/server/wrangler.json`. The Vite plugin writes this file with both output paths. Build and deploy from the same checkout. The Node build and Cloudflare build each replace `dist/`. Run the Cloudflare build last. For Pages, use the settings at the top of this guide.
 
 The repository sets `nodejs_compat`, declares the `BROWSER` binding and disables version preview URLs. Check Browser Run availability, concurrency and usage limits for the account before launch. Each unpaid preview uses a browser session. The generated Worker does not start a Node listener or persist files to local disk.
 
@@ -34,7 +44,7 @@ Use keys from **one** Supabase project. Every value with a `VITE_` prefix can ap
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Workers Builds → build variables | Required publishable key or legacy `anon` JWT |
 | `SUPABASE_SERVICE_ROLE_KEY` | Worker → Settings → Variables and Secrets → Secret | Required server key, either a Supabase secret key or the legacy `service_role` JWT. This bypasses row-level security |
 | `LOVABLE_API_KEY` | Worker → Settings → Variables and Secrets → Secret | Optional for administrator AI syllabus drafting through the Lovable gateway. Workbook uploads work without it |
-| `BROWSER` | Worker binding configured in `wrangler.jsonc` | Browser Run resource. No key or text value is needed |
+| `BROWSER` | Worker binding configured in `wrangler.worker.jsonc` | Browser Run resource. No key or text value is needed |
 | `NODE_VERSION` | Build variable, if needed | Use `24` if the build image overrides `.nvmrc` |
 
 The Worker reuses the two public build values for server calls. Changing either requires a new build. Set runtime secrets before enabling real traffic. Store them only in the Worker, never in build variables, source files, issue reports, screenshots or GitHub Actions logs. Use separate projects and credentials for staging and production.

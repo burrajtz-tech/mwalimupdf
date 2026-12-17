@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=.env server.mjs --dev",
-    "build": "vite build",
+    "build": "node scripts/build.mjs",
     "build:dev": "vite build --mode development",
     "preview": "npm start",
     "lint": "eslint .",
@@ -19,7 +19,8 @@
     "deploy:cloudflare": "wrangler deploy --config dist/server/wrangler.json",
     "preview:cloudflare": "vite preview --mode cloudflare",
     "test:cloudflare": "node scripts/smoke-worker.mjs",
-    "test:migrations": "node scripts/test-migrations.mjs"
+    "test:migrations": "node scripts/test-migrations.mjs",
+    "build:pages": "node scripts/build.mjs --pages"
   },
   "overrides": {
     "shell-quote": ">=1.11.0",

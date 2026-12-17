@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "mwalimupdf",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-06-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "secrets": { "required": ["SUPABASE_SERVICE_ROLE_KEY"] },
+  "browser": { "binding": "BROWSER" },
+  "assets": { "not_found_handling": "none" },
+  "workers_dev": true,
+  "preview_urls": false,
+}

@@ -33,7 +33,13 @@ export default defineConfig(({ mode, command }) => {
         }
       : { ssr: { external: ["playwright-core"] } }),
     plugins: [
-      ...(worker ? cloudflare({ viteEnvironment: { name: "ssr" }, remoteBindings: false }) : []),
+      ...(worker
+        ? cloudflare({
+            configPath: "wrangler.worker.jsonc",
+            viteEnvironment: { name: "ssr" },
+            remoteBindings: false,
+          })
+        : []),
       // The preview server renders the same React component as the paid exports.
       // Bundle its isolated browser entry at build time, without authentication or routing.
       {
