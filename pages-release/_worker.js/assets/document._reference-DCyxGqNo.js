@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-By8HlURe.js";var t=e(),n=({error:e})=>(0,t.jsx)(`p`,{className:`p-10 text-center`,children:e instanceof Error?e.message:`Something went wrong`});export{n as errorComponent};

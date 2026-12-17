@@ -1,0 +1,1 @@
+function e(e,t){return t?e.slice(0,2):e}function t(e){return!e}export{e as n,t};

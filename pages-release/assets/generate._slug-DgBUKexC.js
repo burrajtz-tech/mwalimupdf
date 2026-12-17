@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-B6jttwkn.js";var t=e(),n=()=>(0,t.jsx)(`p`,{className:`p-10 text-center`,children:`This document type does not exist.`});export{n as notFoundComponent};

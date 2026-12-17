@@ -9,6 +9,7 @@ export default tseslint.config(
   {
     ignores: [
       "dist",
+      "pages-release",
       ".output",
       ".vinxi",
       ".oj-cache",

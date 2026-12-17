@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rename, rm, writeFile, readdir } from "node:fs/promises";
+import { cp, mkdtemp, rename, rm, writeFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import defaults from "../build/pages-public.json" with { type: "json" };
 
@@ -31,5 +31,7 @@ if (!pages) {
   );
   await rm("dist", { recursive: true });
   await rename(stage + "/site", "dist");
+  await rm("pages-release", { force: true, recursive: true });
+  await cp("dist", "pages-release", { recursive: true });
   await rm(stage, { recursive: true });
 }

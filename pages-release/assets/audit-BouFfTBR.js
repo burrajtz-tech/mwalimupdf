@@ -1,0 +1,1 @@
+import{t as e}from"./client-KcMlup-Z.js";async function t(t,n,r){let{data:i}=await e.auth.getUser();i.user&&await e.from(`audit_logs`).insert({actor_id:i.user.id,action:t,entity:n,details:r??{}})}export{t};

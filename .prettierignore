@@ -10,3 +10,4 @@ routeTree.gen.ts
 .wrangler
 .tanstack
 coverage
+pages-release
