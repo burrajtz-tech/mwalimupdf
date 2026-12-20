@@ -250,10 +250,10 @@ function DocumentPage() {
                 {o.payment_submitted_at
                   ? L("Awaiting payment verification", "Inasubiri uthibitisho wa malipo")
                   : L(
-                      preview
+                      preview && preview.total !== null
                         ? `${preview.pages.length} shown · ${preview.total - preview.pages.length} hidden · Cover locked`
                         : "Free preview · Up to two watermarked pages",
-                      preview
+                      preview && preview.total !== null
                         ? `Kurasa ${preview.pages.length} zinaonekana · ${preview.total - preview.pages.length} zimefichwa · Jalada limefungwa`
                         : "Hakiki ya bure · Hadi kurasa mbili zenye alama ya maji",
                     )}
@@ -357,10 +357,15 @@ function DocumentPage() {
         <section className="no-print print-locked mx-auto max-w-6xl px-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">
-              {L(
-                `Preview shows ${preview.pages.length} content ${preview.pages.length === 1 ? "page" : "pages"} without the cover. Pay to unlock the cover and ${preview.total === 1 ? "the full content page" : "all " + preview.total + " content pages"}.`,
-                `Hakiki inaonyesha kurasa ${preview.pages.length} bila jalada. Lipa kufungua jalada na kurasa zote ${preview.total}.`,
-              )}
+              {preview.simplified
+                ? L(
+                    `Simplified preview · ${preview.pages.length} sample ${preview.pages.length === 1 ? "page" : "pages"}. Pay to unlock the cover and full document with final formatting.`,
+                    `Hakiki rahisi · Kurasa za mfano ${preview.pages.length}. Lipa kufungua jalada na hati kamili katika muundo wake wa mwisho.`,
+                  )
+                : L(
+                    `Preview shows ${preview.pages.length} content ${preview.pages.length === 1 ? "page" : "pages"} without the cover. Pay to unlock the cover and ${preview.total === 1 ? "the full content page" : "all " + preview.total + " content pages"}.`,
+                    `Hakiki inaonyesha kurasa ${preview.pages.length} bila jalada. Lipa kufungua jalada na kurasa zote ${preview.total}.`,
+                  )}
             </p>
             <Button variant="outline" size="sm" onClick={() => setZoom((v) => !v)}>
               {zoom ? <ZoomOut /> : <ZoomIn />}
