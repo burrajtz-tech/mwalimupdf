@@ -46,7 +46,7 @@ async function examples() {
 
 const publicRoutes =
   /^\/(?:rest\/v1\/(?:document_categories|subjects|classes|content_items|calendar_terms|period_configs|document_orders|user_roles|app_settings|announcements|audit_logs|rpc\/publish_subject_workbook)|auth\/v1\/(?:signup|token|user|logout|verify))$/;
-export async function startPreview(port, host) {
+export async function startPreview(port, host, prepareReview) {
   await mkdir(data, { recursive: true, mode: 0o700 });
   const siteUrl = process.env.PREVIEW_ORIGIN || "http://localhost:" + port;
   const migrations = await loadMigrations();
@@ -80,6 +80,7 @@ export async function startPreview(port, host) {
     }
   }
   await backend.migrate(updates);
+  if (prepareReview) await prepareReview(backend.db);
   if (process.env.PREVIEW_ADMIN_EMAIL) {
     const result = await backend.db.query(
       "insert into public.user_roles (user_id, role) select id, 'admin' from auth.users where lower(email)=lower($1) on conflict do nothing returning user_id",

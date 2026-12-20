@@ -6,6 +6,9 @@ export function validatePublicConfig(config: Record<string, string>) {
   if (!url || url.protocol !== "https:" || url.origin !== endpoint) {
     throw new Error("Set VITE_SUPABASE_URL to an HTTPS project origin without a trailing slash.");
   }
+  if (/(^|\.)lovable\.cloud\.?$/i.test(url.hostname)) {
+    throw new Error("VITE_SUPABASE_URL must use the independent backend authorized for Pages.");
+  }
   let legacyAnon = false;
   if (key.split(".").length === 3) {
     try {

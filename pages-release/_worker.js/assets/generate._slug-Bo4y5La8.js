@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-By8HlURe.js";var t=e(),n=()=>(0,t.jsx)(`p`,{className:`p-10 text-center`,children:`This document type does not exist.`});export{n as notFoundComponent};

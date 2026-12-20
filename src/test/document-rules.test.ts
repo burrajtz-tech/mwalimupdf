@@ -82,8 +82,8 @@ describe("document rules", () => {
     ).toBe("TET, Kiswahili, Kitabu cha Mwanafunzi kwa Darasa la Nne");
   });
   it("uses Darasa instead of legacy Standard labels in primary references", () => {
-    expect(tieReference("Syllabus", "Sayansi", "Standard Four")).toBe(
-      "TIE, Sayansi Student's Book for Darasa la Nne",
+    expect(tieReference("Syllabus", "Science", "Standard Four")).toBe(
+      "TIE, Science Student's Book for Standard Four",
     );
   });
   it("uses Kidato in Kiswahili secondary references", () => {

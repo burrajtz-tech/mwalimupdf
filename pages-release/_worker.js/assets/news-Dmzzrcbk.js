@@ -1,1 +1,0 @@
-import{n as e,t}from"./lazyRouteComponent-NvFDOkCY.js";var n=e(`/_authenticated/admin/news`)({head:()=>({meta:[{title:`News & Promos — MwalimuPDF`},{name:`robots`,content:`noindex`}]}),component:t(()=>import(`./news-BohVY-H0.js`),`component`)});export{n as t};

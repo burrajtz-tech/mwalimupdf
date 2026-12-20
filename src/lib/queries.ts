@@ -1,13 +1,12 @@
-import { normalizeMethods } from "./payment-methods";
+import { lipaInstructions } from "./payment-methods";
 import { planningTopics, availableSubjects } from "./planning.functions";
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { catalogTable, supabase } from "@/integrations/supabase/client";
 import { yearRange } from "@/lib/academic-year";
 import { getPublicSettings } from "@/lib/settings.functions";
 
 export async function getDocumentCategories(signal: AbortSignal) {
-  const { data, error } = await supabase
-    .from("document_categories")
+  const { data, error } = await catalogTable("document_categories")
     .select("*")
     .eq("is_active", true)
     .order("sort_order")
@@ -24,8 +23,8 @@ export const catalogQuery = queryOptions({
   queryKey: ["catalog"],
   queryFn: async () => {
     const [s, c] = await Promise.all([
-      supabase.from("subjects").select("*").order("name"),
-      supabase.from("classes").select("*").order("rank"),
+      catalogTable("subjects").select("*").order("name"),
+      catalogTable("classes").select("*").order("rank"),
     ]);
     if (s.error) throw s.error;
     if (c.error) throw c.error;
@@ -43,7 +42,7 @@ export const calendarQuery = (year: number, level?: string | null) =>
     queryKey: level === "A-Level" ? ["calendar", year, "A-Level"] : ["calendar", year],
     queryFn: async () => {
       const r = yearRange(year, level);
-      const q = supabase.from("calendar_terms").select("*");
+      const q = catalogTable("calendar_terms").select("*");
       const { data, error } = await q
         .gte("end_date", r.from)
         .lte("start_date", r.to)
@@ -57,8 +56,7 @@ export const periodConfigQuery = (subjectId: string, classId: string) =>
     queryKey: ["period", subjectId, classId],
     enabled: !!subjectId && !!classId,
     queryFn: async () => {
-      const { data } = await supabase
-        .from("period_configs")
+      const { data } = await catalogTable("period_configs")
         .select("*")
         .eq("subject_id", subjectId)
         .eq("class_id", classId)
@@ -86,6 +84,6 @@ export const adminSettingsQuery = queryOptions({
   queryFn: async () => {
     const { data, error } = await supabase.from("app_settings").select("*").single();
     if (error) throw error;
-    return { ...data, payment_methods: normalizeMethods(data.payment_methods) };
+    return { ...data, payment_methods: lipaInstructions(data.payment_methods) };
   },
 });

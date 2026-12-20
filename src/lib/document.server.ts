@@ -51,6 +51,6 @@ export async function loadDocument(order: NonNullable<Awaited<ReturnType<typeof 
   };
   if (canDownload(order)) return { kind: "full" as const, props };
   const { renderPreview } = await import("./preview.server");
-  const pages = await renderPreview(props);
-  return { kind: "preview" as const, pages, landscape: props.layout !== "lesson_plan" };
+  const { pages, total } = await renderPreview(props);
+  return { kind: "preview" as const, pages, total, landscape: props.layout !== "lesson_plan" };
 }

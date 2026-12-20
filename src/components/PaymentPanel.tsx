@@ -49,7 +49,7 @@ export function PaymentPanel({
         {L("Loading payment instructions…", "Inapakia maelekezo ya malipo…")}
       </p>
     );
-  if (settings.isError || !data?.lipa_namba.trim())
+  if (settings.isError || !/^\d+$/.test(data?.lipa_namba.trim() ?? "") || !data)
     return (
       <div className="mt-3 bg-white p-5" role="alert">
         {L(
@@ -90,7 +90,7 @@ export function PaymentPanel({
         <h2 className="text-2xl font-medium tracking-tight">
           {pending
             ? L("Payment details", "Taarifa za malipo")
-            : L("Pay by mobile money", "Lipa kwa simu")}
+            : L("Pay by Lipa Namba", "Lipa kwa Lipa Namba")}
         </h2>
         <div className="mt-4 border-l-4 border-primary bg-secondary px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -106,7 +106,7 @@ export function PaymentPanel({
             {formatTZS(amount)} · {reference}
           </p>
         </div>
-        {!pending && selected && (
+        {(!pending || editing) && selected && (
           <>
             <label className="mt-4 grid gap-1.5 text-sm font-medium">
               {L("Mobile money network", "Mtandao wa malipo")}

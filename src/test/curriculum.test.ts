@@ -17,7 +17,7 @@ describe("Tanzania subject registrations", () => {
     }
     expect(pairs.size).toEqual(curriculum.length);
     expect(classes.map((c) => curriculum.filter((r) => r.klass === c).length)).toEqual([
-      13, 13, 11, 11, 11, 15, 7, 114, 114, 122, 122, 37, 37,
+      13, 13, 11, 11, 11, 15, 7, 114, 114, 122, 122, 37, 37, 7, 7, 11, 11, 11, 15, 7,
     ]);
   });
 
@@ -33,6 +33,18 @@ describe("Tanzania subject registrations", () => {
     expect(classification("Hisabati", "Darasa la Tatu")?.periods).toBe(6);
     expect(classification("Sayansi", "Darasa la Saba")).toBeUndefined();
     expect(classification("Sayansi na Teknolojia", "Darasa la Saba")?.group).toBe("legacy");
+  });
+
+  it("keeps independent English-medium timetables through Standard Seven", () => {
+    for (const name of ["Standard One", "Standard Two"]) {
+      const entries = curriculum.filter((r) => r.klass.name === name);
+      expect(entries.every((r) => r.group === "en")).toBe(true);
+      expect(entries.reduce((sum, r) => sum + (r.periods ?? 0), 0)).toBe(30);
+    }
+    expect(classification("Science", "Standard Three")?.periods).toBe(5);
+    expect(classification("Mathematics", "Standard Six")?.periods).toBe(6);
+    expect(classification("Science and Technology", "Standard Seven")?.group).toBe("legacy");
+    expect(classification("Hisabati", "Standard Three")).toBeUndefined();
   });
 
   it("applies the Form III start rule and separates trade options from the six core subjects", () => {

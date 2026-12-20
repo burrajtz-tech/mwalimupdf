@@ -83,3 +83,7 @@ service-account*.json
 *serviceAccount*.json
 *.tfstate*
 .pages-*/
+
+# Build output must be compiled with the target Pages project settings.
+/pages-release/
+/build/pages-public.json

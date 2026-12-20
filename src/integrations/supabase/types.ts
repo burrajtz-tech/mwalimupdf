@@ -35,6 +35,8 @@ export type Database = {
         Row: {
           default_year: number;
           id: boolean;
+          bulk_discount: number;
+          bulk_minimum: number;
           lipa_namba: string;
           lipa_name: string;
           payment_methods: NonNullable<Json>;
@@ -46,6 +48,8 @@ export type Database = {
         Insert: {
           default_year?: number;
           id?: boolean;
+          bulk_discount?: number;
+          bulk_minimum?: number;
           lipa_namba?: string;
           lipa_name?: string;
           payment_methods?: NonNullable<Json>;
@@ -56,6 +60,8 @@ export type Database = {
         Update: {
           default_year?: number;
           id?: boolean;
+          bulk_discount?: number;
+          bulk_minimum?: number;
           lipa_namba?: string;
           lipa_name?: string;
           payment_methods?: NonNullable<Json>;

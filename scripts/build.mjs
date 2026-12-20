@@ -1,18 +1,20 @@
 import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, rename, rm, writeFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import defaults from "../build/pages-public.json" with { type: "json" };
 
 const pages = process.env.CF_PAGES === "1" || process.argv.includes("--pages");
 const vite = fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url));
 if (!pages) {
   execFileSync(process.execPath, [vite, "build"], { stdio: "inherit" });
 } else {
-  // The fallback contains only the same public settings sent to every browser.
-  const env = { ...defaults, ...process.env };
+  // Never inherit the backend of a different site through a checked-in fallback.
+  if (!process.env.VITE_SUPABASE_URL || !process.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error(
+      "Set the authorized Pages project's VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.",
+    );
+  }
   execFileSync(process.execPath, [vite, "build", "--mode", "cloudflare"], {
     stdio: "inherit",
-    env,
   });
   // Stage a clean Pages output. Never serve the server bundle as static files.
   // Pages uses the root config, not the Vite Worker deployment redirect.

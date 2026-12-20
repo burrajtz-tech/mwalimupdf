@@ -340,6 +340,40 @@ for (const [name, code] of [
 ] as const)
   register(advanced, "legacy", name, code);
 
+// Separate Standard records let schools maintain books and periods independently.
+export const englishPrimary = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"].map(
+  (n, i) => ({
+    name: "Standard " + n,
+    rank: i + 7,
+    level: "Primary" as Level,
+  }),
+);
+classes.push(...englishPrimary);
+const translations: Record<string, [string, string]> = {
+  Hisabati: ["Mathematics", "B/MATH"],
+  Sayansi: ["Science", "SCI"],
+  "Jiografia na Mazingira": ["Geography and Environment", "GEOENV"],
+  "Sanaa na Michezo": ["Arts and Sports", "ARTSP"],
+  "Elimu ya Dini": ["Religious Education", "RELED"],
+  "Maarifa ya Jamii": ["Social Studies", "SOCST"],
+  "Stadi za Kazi": ["Vocational Skills", "VOCSK"],
+  "Uraia na Maadili": ["Civic and Moral Education", "CME"],
+  "Sayansi na Teknolojia": ["Science and Technology", "SCITECH"],
+};
+for (const entry of [...curriculum]) {
+  if (entry.klass.level !== "Primary" || entry.group === "sw") continue;
+  const grade = englishPrimary[entry.klass.rank + 6]!;
+  const translated = translations[entry.name];
+  register(
+    [grade],
+    entry.group,
+    translated?.[0] ?? entry.name,
+    translated?.[1] ?? entry.code,
+    entry.periods,
+    translated ? entry.name : entry.alias,
+  );
+}
+
 const index = new Map(curriculum.map((row) => [row.name + "|" + row.klass.name, row]));
 export function classification(name: string, klass: string) {
   return index.get(name + "|" + klass);

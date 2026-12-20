@@ -476,11 +476,12 @@ export function tieReference(
     v: "Tano",
     vi: "Sita",
   };
-  const className = standard
-    ? `Darasa la ${words[(standard[1] ?? "").toLowerCase()] ?? standard[1] ?? ""}`
-    : language === "sw" && form
-      ? `Kidato cha ${words[(form[1] ?? "").toLowerCase()] ?? roman[(form[1] ?? "").toLowerCase()] ?? form[1] ?? ""}`
-      : klass;
+  const className =
+    language === "sw" && standard
+      ? `Darasa la ${words[(standard[1] ?? "").toLowerCase()] ?? standard[1] ?? ""}`
+      : language === "sw" && form
+        ? `Kidato cha ${words[(form[1] ?? "").toLowerCase()] ?? roman[(form[1] ?? "").toLowerCase()] ?? form[1] ?? ""}`
+        : klass;
   return language === "sw"
     ? `TET, ${subject}, Kitabu cha Mwanafunzi kwa ${className}`
     : `TIE, ${subject} Student's Book for ${className}`;

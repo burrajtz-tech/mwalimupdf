@@ -30,6 +30,7 @@ export type DocHeader = {
 };
 export type DocOptions = {
   orientation_weeks?: number;
+  textbook_references?: string[];
   textbook_reference?: string;
   teaching_slots?: TeachingSlot[];
   teaching_days?: number[];
@@ -292,18 +293,8 @@ function PagedTable({
           {table(idx)}
         </Page>
       ))}
-      {locked && pages.length > 2 && (
-        <LockedNote shown={Math.min(2, pages.length)} total={pages.length} />
-      )}
+      {locked && <span hidden data-total-pages={pages.length} />}
     </>
-  );
-}
-function LockedNote({ shown, total }: { shown: number; total: number }) {
-  return (
-    <p className="no-print mx-auto mb-6 max-w-xl rounded-lg border bg-card p-4 text-center text-sm text-muted-foreground">
-      Preview shows {shown} content pages without the cover. Pay to unlock the cover and all {total}{" "}
-      content pages.
-    </p>
   );
 }
 const FragmentRow = ({ children }: { children: ReactNode }) => <>{children}</>;
@@ -517,6 +508,7 @@ function bookReference(
 ) {
   if (item.id.startsWith("orientation-")) return item.reference;
   return (
+    options?.textbook_references?.join("; ") ||
     options?.textbook_reference?.trim() ||
     tieReference(item.reference, header.subject, header.klass, language)
   );
@@ -613,7 +605,13 @@ function Scheme(props: PlannedProps) {
       )}
       <PagedTable
         first={first}
-        contentSignature={JSON.stringify([rows, header, language, options?.textbook_reference])}
+        contentSignature={JSON.stringify([
+          rows,
+          header,
+          language,
+          options?.textbook_references,
+          options?.textbook_reference,
+        ])}
         locked={locked}
         running={header}
         language={language}
@@ -718,7 +716,9 @@ function LessonPlans({
   const dates =
     !options.teaching_slots?.length && options.teaching_days?.length
       ? lessonDates(all, options.teaching_days, terms)
-      : all.map((l) => l.date);
+      : options.teaching_slots?.length
+        ? all.map((l) => l.date)
+        : [];
   const lessons = visibleContentPages(all, locked);
 
   const rg = options.registered_girls ?? 0,
@@ -914,13 +914,10 @@ function LessonPlans({
           </Page>
         );
       })}
-      {locked && all.length > 2 && (
-        <LockedNote shown={Math.min(2, all.length)} total={all.length} />
-      )}
+      {locked && <span hidden data-total-pages={all.length} />}
     </>
   );
 }
-
 function Logbook({ header, programme, locked, options = {}, language = "en" }: PlannedProps) {
   const t = (text: string) => docLabel(text, language);
   const rows = programme.rows;

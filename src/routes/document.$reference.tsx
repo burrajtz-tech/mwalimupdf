@@ -1,3 +1,4 @@
+import { batchOf } from "@/lib/bulk";
 import { PaymentPanel } from "@/components/PaymentPanel";
 import { canDownload, ACTIVITY_POLL } from "@/lib/document-access";
 import { getDocument, getOrder, recordActivity } from "@/lib/orders.functions";
@@ -15,7 +16,7 @@ import { exportPagesToPdf } from "@/lib/pdf-export";
 import { exportPagesToWord } from "@/lib/docx-export";
 
 import { Progress } from "@/components/ui/progress";
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+
 import { documentFileName } from "@/lib/doc-name";
 
 const orderQuery = (reference: string, token: string) =>
@@ -85,11 +86,15 @@ function DocumentPage() {
   });
   const { data: cats } = useSuspenseQuery(categoriesQuery);
   const { data: catalog } = useSuspenseQuery(catalogQuery);
-  const cat = cats.find((c) => c.id === o?.category_id);
+  const batch = batchOf(o?.options);
+  const [selection, setSelection] = useState({ reference, index: 0 });
+  const index = reference === selection.reference ? selection.index : 0;
+  const current = batch?.items[index] ?? o;
+  const cat = cats.find((c) => c.id === current?.category_id);
   const allowed = !!o && canDownload(o);
   const doc = useQuery({
-    queryKey: ["document-data", reference, token, allowed],
-    queryFn: () => getDocument({ data: { reference, token } }),
+    queryKey: ["document-data", reference, token, allowed, index],
+    queryFn: () => getDocument({ data: { reference, token, index } }),
     enabled: !!o,
     retry: false,
     staleTime: Infinity,
@@ -123,7 +128,7 @@ function DocumentPage() {
       document.removeEventListener("visibilitychange", report);
     };
   }, [allowed, hasPreview, paying, reference, token]);
-  if (!o)
+  if (!o || !current)
     return (
       <p role="alert" className="p-8 text-center">
         Document unavailable.
@@ -142,7 +147,7 @@ function DocumentPage() {
       );
   };
 
-  const onDownload = async (format: "pdf" | "docx") => {
+  const onDownload = async (format: "pdf" | "docx" | "zip") => {
     if (!docRef.current || !unlocked) return;
     setDownloading(true);
     setProgressOpen(true);
@@ -153,12 +158,15 @@ function DocumentPage() {
         throw new Error("Payment required.");
       const filename = documentFileName(
         cat?.name_en ?? "Document",
-        catalog.subjects.find((s) => s.id === o.subject_id)?.name ?? "",
-        catalog.classes.find((c) => c.id === o.class_id)?.name ?? "",
-        o.teacher_name,
+        catalog.subjects.find((s) => s.id === current.subject_id)?.name ?? "",
+        catalog.classes.find((c) => c.id === current.class_id)?.name ?? "",
+        current.teacher_name,
       );
       const report = (percent: number, stage: string) => setDownloadProgress({ percent, stage });
-      if (format === "pdf") await exportPagesToPdf(docRef.current, filename, report);
+      if (format === "zip" && batch) {
+        const { downloadBatch } = await import("@/components/BatchDownload");
+        await downloadBatch(batch, reference, token, report);
+      } else if (format === "pdf") await exportPagesToPdf(docRef.current, filename, report);
       else await exportPagesToWord(docRef.current, filename, report);
     } catch {
       setProgressOpen(false);
@@ -171,14 +179,64 @@ function DocumentPage() {
   return (
     <main className="bg-muted/50 pb-10">
       <div className="no-print mx-auto max-w-6xl px-4 py-6">
+        {batch && (
+          <section className="mb-4 grid min-w-0 gap-3 rounded-2xl bg-card p-5">
+            <h2 className="text-xl font-semibold">
+              {L("Bulk Generate Document", "Nyaraka kwa pamoja")} · {batch.items.length}{" "}
+              {L("documents", "nyaraka")}
+            </h2>
+            <p>
+              {batch.discount > 0 && (
+                <>
+                  {formatTZS(batch.subtotal)} · {batch.discount}% {L("off", "punguzo")} ·{" "}
+                </>
+              )}
+              {L("Total", "Jumla")} <strong>{formatTZS(o.amount_tzs)}</strong>
+            </p>
+            <label className="grid min-w-0 gap-2 text-sm">
+              {L("Choose a document", "Chagua hati")}
+              <select
+                disabled={downloading}
+                value={index}
+                onChange={(e) => setSelection({ reference, index: Number(e.target.value) })}
+              >
+                {batch.items.map((r, i) => (
+                  <option value={i} key={i}>
+                    {i + 1}. {r.teacher_name || L("No name", "Bila jina")} ·{" "}
+                    {catalog.classes.find((c) => c.id === r.class_id)?.name} ·{" "}
+                    {catalog.subjects.find((s) => s.id === r.subject_id)?.name} ·{" "}
+                    {cats.find((c) => c.id === r.category_id)?.name_en}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {unlocked ? (
+              <Button
+                className="justify-self-start"
+                disabled={downloading}
+                onClick={() => void onDownload("zip")}
+              >
+                <Download />
+                {L("Download all Word files", "Pakua hati zote za Word")} (ZIP)
+              </Button>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {L(
+                  "One verified Lipa Namba payment unlocks the entire order.",
+                  "Lipa mara moja kwa Lipa Namba kufungua nyaraka zote baada ya uthibitisho.",
+                )}
+              </p>
+            )}
+          </section>
+        )}
         <div className="grid gap-4 border-t-4 border-primary bg-card p-5 md:grid-cols-[minmax(0,1fr)_auto]">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Reference {o.reference}
             </p>
             <h1 className="text-2xl font-medium tracking-tight">
-              {cat?.name_en} · {catalog.subjects.find((s) => s.id === o.subject_id)?.name} ·{" "}
-              {catalog.classes.find((c) => c.id === o.class_id)?.name}
+              {cat?.name_en} · {catalog.subjects.find((s) => s.id === current.subject_id)?.name} ·{" "}
+              {catalog.classes.find((c) => c.id === current.class_id)?.name}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
               {L(
@@ -192,8 +250,12 @@ function DocumentPage() {
                 {o.payment_submitted_at
                   ? L("Awaiting payment verification", "Inasubiri uthibitisho wa malipo")
                   : L(
-                      "Free preview · Up to two watermarked pages",
-                      "Hakiki ya bure · Hadi kurasa mbili zenye alama ya maji",
+                      preview
+                        ? `${preview.pages.length} shown · ${preview.total - preview.pages.length} hidden · Cover locked`
+                        : "Free preview · Up to two watermarked pages",
+                      preview
+                        ? `Kurasa ${preview.pages.length} zinaonekana · ${preview.total - preview.pages.length} zimefichwa · Jalada limefungwa`
+                        : "Hakiki ya bure · Hadi kurasa mbili zenye alama ya maji",
                     )}
               </p>
             )}
@@ -251,20 +313,30 @@ function DocumentPage() {
           />
         )}
       </div>
-      <Dialog
-        open={progressOpen}
-        onOpenChange={(open) => {
-          if (!downloading) setProgressOpen(open);
-        }}
-      >
-        <DialogContent className="max-w-sm">
-          <DialogTitle>{downloading ? "Preparing download" : "Download ready"}</DialogTitle>
-          <DialogDescription role="status">{downloadProgress.stage}</DialogDescription>
-          <Progress aria-label="Download progress" value={downloadProgress.percent} />
-          <p className="text-right text-sm text-muted-foreground">{downloadProgress.percent}%</p>
-          {!downloading && <Button onClick={() => setProgressOpen(false)}>Done</Button>}
-        </DialogContent>
-      </Dialog>
+      {progressOpen && (
+        <aside
+          aria-label={L("Download status", "Hali ya upakuaji")}
+          className="no-print fixed bottom-3 right-3 z-40 w-[min(22rem,calc(100vw-1.5rem))] rounded-2xl border bg-card p-4 shadow-lg"
+        >
+          <div className="flex items-center justify-between gap-3 text-sm font-medium">
+            <span role="status">
+              {downloading ? downloadProgress.stage : L("Download ready", "Upakuaji umekamilika")}
+            </span>
+            {downloading ? (
+              <span>{downloadProgress.percent}%</span>
+            ) : (
+              <Button size="sm" variant="ghost" onClick={() => setProgressOpen(false)}>
+                {L("Done", "Sawa")}
+              </Button>
+            )}
+          </div>
+          <Progress
+            className="mt-2"
+            aria-label="Download progress"
+            value={downloadProgress.percent}
+          />
+        </aside>
+      )}
       {doc.isError ? (
         <div className="mx-auto max-w-xl bg-white p-6 text-center" role="alert">
           <p>
@@ -286,8 +358,8 @@ function DocumentPage() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">
               {L(
-                "Payment unlocks the cover, all pages and PDF and Word downloads.",
-                "Malipo yanafungua jalada, kurasa zote na upakuaji wa PDF na Word.",
+                `Preview shows ${preview.pages.length} content ${preview.pages.length === 1 ? "page" : "pages"} without the cover. Pay to unlock the cover and ${preview.total === 1 ? "the full content page" : "all " + preview.total + " content pages"}.`,
+                `Hakiki inaonyesha kurasa ${preview.pages.length} bila jalada. Lipa kufungua jalada na kurasa zote ${preview.total}.`,
               )}
             </p>
             <Button variant="outline" size="sm" onClick={() => setZoom((v) => !v)}>
@@ -340,6 +412,12 @@ function DocumentPage() {
         </section>
       ) : (
         <div className="mx-auto max-w-4xl bg-white p-12 text-center" role="status">
+          {batch && (
+            <progress
+              aria-label="Preparing bulk preview"
+              className="mx-auto mb-4 block h-3 w-full max-w-md accent-primary"
+            />
+          )}
           {allowed
             ? L("Preparing your full document…", "Inaandaa hati kamili…")
             : L("Preparing your free preview…", "Inaandaa hakiki yako ya bure…")}

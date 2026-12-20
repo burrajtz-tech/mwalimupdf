@@ -38,7 +38,7 @@ export function SubjectCombobox({
           role="combobox"
           aria-label={label}
           aria-expanded={open}
-          className="h-auto min-h-10 w-full border-input px-3 text-sm min-w-0 justify-between text-left whitespace-normal font-normal"
+          className="h-auto min-h-12 w-full px-4 text-[0.9375rem] text-foreground min-w-0 justify-between text-left whitespace-normal font-normal"
         >
           <span className="min-w-0 break-words">
             {selected?.name ?? (sw ? "Chagua somo" : "Choose subject")}

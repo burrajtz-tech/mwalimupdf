@@ -46,5 +46,7 @@ export async function capturePreview(page: PreviewPage, props: PreviewInput) {
     const bytes = await node.screenshot({ type: "jpeg", quality: 89, animations: "disabled" });
     pages.push("data:image/jpeg;base64," + bytes.toString("base64"));
   }
-  return pages;
+  const total = Number(await page.locator("[data-total-pages]").getAttribute("data-total-pages"));
+  if (!Number.isInteger(total) || total < count) throw new Error("Invalid content page count");
+  return { pages, total };
 }

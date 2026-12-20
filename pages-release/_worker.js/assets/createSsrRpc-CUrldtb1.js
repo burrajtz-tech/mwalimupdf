@@ -1,1 +1,0 @@
-import{f as e}from"./createServerFn-BBcuQnuE.js";import{t}from"./__23tanstack-start-server-fn-resolver-DIAdPr3Q.js";var n=n=>{let r=`/_serverFn/`+n;return Object.assign(async(...e)=>(await t(n,{origin:`server`}))(...e),{url:r,serverFnMeta:{id:n},[e]:!0})};export{n as t};

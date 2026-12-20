@@ -1,3 +1,4 @@
+import { batchOf } from "@/lib/bulk";
 import { localPreview } from "@/lib/environment";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +10,7 @@ import { canDownload, orderStage } from "@/lib/document-access";
 import { MOBILE_NETWORKS } from "@/lib/payment-methods";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { formatTZS, adminSettingsQuery } from "@/lib/queries";
+import { formatTZS, adminSettingsQuery, catalogQuery, categoriesQuery } from "@/lib/queries";
 import { logAudit } from "@/lib/audit";
 import { orderArrived, orderSmsMessage, smsHref } from "@/lib/admin-orders";
 
@@ -30,6 +31,8 @@ export const Route = createFileRoute("/_authenticated/admin/orders")({
 function Orders() {
   const qc = useQueryClient();
   const settings = useQuery(adminSettingsQuery);
+  const catalog = useQuery(catalogQuery);
+  const categories = useQuery(categoriesQuery);
   const [filter, setFilter] = useState("All");
   const [query, setQuery] = useState("");
   const { data, isLoading, isError, refetch } = useQuery({
@@ -42,7 +45,7 @@ function Orders() {
       const { data, error } = await supabase
         .from("document_orders")
         .select(
-          "id, reference, teacher_name, school_name, phone_number, user_id, provider, status, amount_tzs, created_at, previewed_at, checkout_at, payment_submitted_at, payment_reference, document_categories(name_en), subjects(name), classes(name)",
+          "id, reference, options, teacher_name, school_name, phone_number, user_id, provider, status, amount_tzs, created_at, previewed_at, checkout_at, payment_submitted_at, payment_reference, document_categories(name_en), subjects(name), classes(name)",
         )
         .order("latest_activity_at", { ascending: false })
         .limit(1000);
@@ -151,6 +154,9 @@ function Orders() {
         o.reference,
         o.payment_reference,
         o.subjects?.name,
+        batchOf(o.options)
+          ?.items.map((r) => r.teacher_name)
+          .join(" "),
       ]
         .join(" ")
         .toLowerCase()
@@ -214,6 +220,7 @@ function Orders() {
           <ul className="divide-y border-y">
             {rows.map((o) => {
               const stage = orderStage(o);
+              const batch = batchOf(o.options);
               const seenAt = o.previewed_at && orderArrived(o.previewed_at);
               const network = MOBILE_NETWORKS.find((n) => n.id === o.provider)?.name;
               return (
@@ -236,10 +243,36 @@ function Orders() {
                     </p>
                   </div>
                   <div>
-                    <p className="font-medium">{o.document_categories?.name_en}</p>
-                    <p>
-                      {o.subjects?.name} · {o.classes?.name}
+                    <p className="font-medium">
+                      {batch
+                        ? (batch.mode === "school" ? "School" : "Teacher") +
+                          " bulk · " +
+                          batch.items.length +
+                          " documents"
+                        : o.document_categories?.name_en}
                     </p>
+                    {batch ? (
+                      <details>
+                        <summary className="cursor-pointer text-primary">
+                          {formatTZS(batch.subtotal)} ·{" "}
+                          {batch.discount ? batch.discount + "% off" : "Full price"}
+                        </summary>
+                        <ul className="max-h-60 space-y-2 overflow-auto py-2">
+                          {batch.items.map((item, i) => (
+                            <li key={i}>
+                              {item.teacher_name} ·{" "}
+                              {catalog.data?.classes.find((c) => c.id === item.class_id)?.name} ·{" "}
+                              {catalog.data?.subjects.find((s) => s.id === item.subject_id)?.name} ·{" "}
+                              {categories.data?.find((c) => c.id === item.category_id)?.name_en}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : (
+                      <p>
+                        {o.subjects?.name} · {o.classes?.name}
+                      </p>
+                    )}
                     <p className="mt-1 font-mono text-xs">{o.reference}</p>
                     <p className="text-xs text-muted-foreground">
                       {orderArrived(o.created_at).exact}

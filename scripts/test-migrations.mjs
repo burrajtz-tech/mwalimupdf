@@ -39,8 +39,17 @@ try {
         and tablename in ('document_orders','content_items','app_settings','user_roles') and rowsecurity) as protected_tables
     `);
     assert.equal(counts.categories, 3);
-    assert.equal(counts.grades, 13);
+    assert.equal(counts.grades, 20);
     assert.ok(counts.subjects >= 100);
+    const {
+      rows: [english],
+    } = await backend.db.query(`
+      select count(*)::int as assignments, count(p.id)::int as configured
+      from public.classes c join public.subjects s on c.id = any(s.registered_class_ids)
+      left join public.period_configs p on p.class_id=c.id and p.subject_id=s.id
+      where c.level='Primary' and c.name like 'Standard %'
+    `);
+    assert.deepEqual(english, { assignments: 69, configured: 58 });
     assert.equal(counts.orders, 0);
     assert.equal(counts.protected_tables, 4);
     console.log(files.length, "migrations passed against an empty local database.", counts);

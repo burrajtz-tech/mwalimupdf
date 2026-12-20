@@ -1,3 +1,4 @@
+import { WizardProgress } from "@/components/WizardProgress";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -26,7 +27,7 @@ import {
   formatTZS,
   periodConfigQuery,
 } from "@/lib/queries";
-import { MOBILE_NETWORKS, type MobileNetwork } from "@/lib/payment-methods";
+import { detectNetwork, MOBILE_NETWORKS, type MobileNetwork } from "@/lib/payment-methods";
 import { createOrder } from "@/lib/orders.functions";
 import { useI18n } from "@/lib/i18n";
 import { type Level } from "@/lib/subject-levels";
@@ -60,13 +61,25 @@ export const Route = createFileRoute("/generate/$slug")({
     ],
   }),
   notFoundComponent: () => <p className="p-10 text-center">This document type does not exist.</p>,
-  errorComponent: ({ error }) => (
-    <p className="p-10 text-center">
-      {error instanceof Error ? error.message : "Something went wrong"}
-    </p>
-  ),
+  errorComponent: GeneratorError,
   component: Wizard,
 });
+
+function GeneratorError() {
+  const { lang } = useI18n();
+  return (
+    <div className="mx-auto max-w-md p-8 text-center" role="alert">
+      <p className="mb-4">
+        {lang === "sw"
+          ? "Imeshindikana kufungua fomu ya nyaraka. Tafadhali jaribu tena."
+          : "The document form couldn’t load. Please try again."}
+      </p>
+      <Button onClick={() => window.location.reload()}>
+        {lang === "sw" ? "Jaribu tena" : "Try again"}
+      </Button>
+    </div>
+  );
+}
 
 function Wizard() {
   const { slug } = Route.useParams();
@@ -86,7 +99,7 @@ function Wizard() {
     school_name: "",
     phone_number: "",
   });
-  const [paymentProvider, setPaymentProvider] = useState<MobileNetwork>("mpesa");
+  const [paymentProvider, setPaymentProvider] = useState<MobileNetwork | "">("");
   useEffect(() => {
     if (settings.data) setF((x) => ({ ...x, year: settings.data.default_year }));
   }, [settings.data]);
@@ -96,26 +109,39 @@ function Wizard() {
   const hasTerm = calendar.data?.some(
     (term) => term.period_type === "teaching" && term.year === f.year,
   );
-  const [book, setBook] = useState("");
+  const [books, setBooks] = useState([""]);
+  const references = books.map((b) => b.trim()).filter(Boolean);
   const [orientation, setOrientation] = useState(0);
   const className = catalog.classes.find((c) => c.id === f.class_id)?.name ?? "";
   const [slots, setSlots] = useState<TeachingSlot[]>([]);
   const [reg, setReg] = useState({ girls: "", boys: "" });
   const [logDates, setLogDates] = useState<"auto" | "blank">("auto");
   const selectedSubject = catalog.subjects.find((s) => s.id === f.subject_id);
-  const levelClasses = catalog.classes.filter(
+  const [medium, setMedium] = useState<"sw" | "en">("sw");
+  const hasEnglish = catalog.classes.some(
+    (c) => c.level === "Primary" && c.name.startsWith("Standard "),
+  );
+  const splitPrimary = level === "Primary" && hasEnglish;
+  const visibleClasses = catalog.classes.filter(
+    (c) => !splitPrimary || c.name.startsWith("Standard ") === (medium === "en"),
+  );
+  const levelClasses = visibleClasses.filter(
     (c) =>
       c.level === level &&
       (selectedSubject
         ? selectedSubject.registered_class_ids.includes(c.id)
         : catalog.subjects.some((s) => s.registered_class_ids.includes(c.id))),
   );
-  const levelSubjects = subjectOptions(catalog, level, f.class_id);
+  const levelSubjects = subjectOptions(
+    { ...catalog, classes: visibleClasses },
+    level,
+    f.class_id,
+  ).filter((s) => !splitPrimary || medium === "en" || s.group !== "en");
   const published = useQuery(publishedSubjectsQuery(f.class_id));
   const ready = levelSubjects.filter((s) => published.data?.includes(s.id));
   const classLabel = lang === "sw" && level === "Primary" ? "Darasa" : t("klass");
   const chooseSubject = (id: string) => {
-    setBook("");
+    setBooks([""]);
     setF({ ...f, subject_id: id });
     setSlots([]);
   };
@@ -196,8 +222,10 @@ function Wizard() {
           phone_number: f.phone_number.replace(/\s/g, ""),
           arrangement: custom && picked.length ? arrangeGroups(groups, picked) : [],
           options: {
-            payment_provider: paymentProvider,
-            ...(cat.layout !== "logbook" && book.trim() ? { textbook_reference: book.trim() } : {}),
+            payment_provider: paymentProvider || detectNetwork(f.phone_number) || undefined,
+            ...(cat.layout !== "logbook" && references.length
+              ? { textbook_references: references }
+              : {}),
             ...(slots.length ? { teaching_slots: slots } : {}),
             ...(isFormOne(className) && orientation > 0 ? { orientation_weeks: orientation } : {}),
             ...(cat.layout === "lesson_plan"
@@ -240,24 +268,16 @@ function Wizard() {
           ? "Hakiki kurasa mbili bure. Malipo yaliyothibitishwa yanafungua hati kamili."
           : "Preview two pages free. Verified payment unlocks the full document."}
       </p>
-      <ol className="mt-6 flex items-stretch gap-1 text-xs font-medium sm:text-base">
-        {[
+      <WizardProgress
+        labels={[
           lang === "sw" ? "Taarifa" : "Details",
           t("arrangement"),
-          lang === "sw" ? "Mawasiliano" : "Contact",
-        ].map((s, i) => (
-          <li key={s} className="min-w-0 flex-1">
-            <button
-              type="button"
-              disabled={i > 0 && (!step1Ok || !content.data?.topics.length)}
-              onClick={() => setStep(i + 1)}
-              className={`h-full w-full cursor-pointer border-b-[3px] px-1 py-3 sm:px-3 text-center disabled:cursor-not-allowed ${step === i + 1 ? "border-primary bg-secondary text-primary" : step > i + 1 ? "border-primary hover:bg-muted" : "border-border text-muted-foreground"}`}
-            >
-              {i + 1}. {s}
-            </button>
-          </li>
-        ))}
-      </ol>
+          lang === "sw" ? "Mawasiliano" : "Contacts",
+        ]}
+        step={step}
+        canVisit={(target) => target === 1 || (!!step1Ok && !!content.data?.topics.length)}
+        onVisit={setStep}
+      />
       <div className="mt-7 bg-card">
         {step === 1 && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -272,7 +292,7 @@ function Wizard() {
                     variant={level === lv ? "default" : "outline"}
                     onClick={() => {
                       setLevel(lv);
-                      setBook("");
+                      setBooks([""]);
                       setOrientation(0);
                       setF({ ...f, subject_id: "", class_id: "" });
                       setSlots([]);
@@ -295,12 +315,39 @@ function Wizard() {
                 ))}
               </div>
             </div>
+            {splitPrimary && (
+              <fieldset className="sm:col-span-2">
+                <legend className="text-sm font-medium mb-2">
+                  {lang === "sw" ? "Lugha ya kufundishia" : "Medium of instruction"}
+                </legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["sw", "en"] as const).map((m) => (
+                    <Button
+                      key={m}
+                      type="button"
+                      aria-pressed={medium === m}
+                      variant={medium === m ? "default" : "outline"}
+                      onClick={() => {
+                        if (m === medium) return;
+                        setMedium(m);
+                        setF({ ...f, class_id: "", subject_id: "" });
+                        setBooks([""]);
+                        setSlots([]);
+                        setOrientation(0);
+                      }}
+                    >
+                      {m === "sw" ? "Kiswahili" : "English"}
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
+            )}
             <div className="grid min-w-0 content-start gap-1.5">
               <Label>{classLabel}</Label>
               <Select
                 value={f.class_id}
                 onValueChange={(v) => {
-                  setBook("");
+                  setBooks([""]);
                   setOrientation(0);
                   setF({ ...f, class_id: v });
                   setSlots([]);
@@ -350,7 +397,7 @@ function Wizard() {
                   type="button"
                   className="ml-auto font-medium text-primary underline underline-offset-2"
                   onClick={() => {
-                    setBook("");
+                    setBooks([""]);
                     setOrientation(0);
                     setF({ ...f, class_id: "", subject_id: "" });
                     setSlots([]);
@@ -430,29 +477,6 @@ function Wizard() {
                   : "There is no school calendar for this year."}
               </p>
             )}
-            {cat.layout !== "logbook" && (
-              <div className="grid gap-1.5 sm:col-span-2">
-                <Label htmlFor="textbook">
-                  {lang === "sw" ? "Rejea ya kitabu (si lazima)" : "Textbook reference (optional)"}
-                </Label>
-                <Input
-                  id="textbook"
-                  value={book}
-                  maxLength={250}
-                  onChange={(e) => setBook(e.target.value)}
-                  placeholder={
-                    lang === "sw"
-                      ? "Mwandishi. (Mwaka). Jina la kitabu. Mchapishaji."
-                      : "Author. (Year). Book title. Publisher."
-                  }
-                />
-                <p className="text-xs text-muted-foreground">
-                  {lang === "sw"
-                    ? "Iache wazi kutumia jina la kitabu cha mwanafunzi cha TET kwa darasa hili."
-                    : "Leave blank to use the TIE student’s book for this class. Add the edition you use at school if known."}
-                </p>
-              </div>
-            )}
             <LessonOptions
               attendance={cat.layout === "lesson_plan"}
               sw={lang === "sw"}
@@ -463,6 +487,57 @@ function Wizard() {
               periodsPerWeek={pc.data?.periods_per_week ?? 4}
               periodMinutes={pc.data?.period_minutes ?? 40}
             />
+            {cat.layout !== "logbook" && (
+              <details className="sm:col-span-2 border-t pt-3" key={f.class_id + f.subject_id}>
+                <summary className="cursor-pointer py-3 font-medium">
+                  {lang === "sw" ? "Rejea za vitabu (si lazima)" : "Textbook reference (optional)"}
+                  {references.length > 0 ? " · " + references.length : ""}
+                </summary>
+                <div className="grid gap-3 pb-3">
+                  <p className="text-sm text-muted-foreground">
+                    {lang === "sw"
+                      ? "Acha wazi kutumia kitabu cha mwanafunzi cha TET."
+                      : "Leave blank to use the TIE student’s book for this class."}
+                  </p>
+                  {books.map((b, i) => (
+                    <div key={i} className="flex gap-2 items-center">
+                      <Input
+                        aria-label={(lang === "sw" ? "Kitabu " : "Book ") + (i + 1)}
+                        id={"textbook-" + i}
+                        value={b}
+                        maxLength={250}
+                        onChange={(e) =>
+                          setBooks(books.map((v, j) => (i === j ? e.target.value : v)))
+                        }
+                        placeholder={
+                          lang === "sw"
+                            ? "Mwandishi. (Mwaka). Jina la kitabu."
+                            : "Author. (Year). Book title. Publisher."
+                        }
+                      />
+                      {books.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setBooks(books.filter((_, j) => i !== j))}
+                        >
+                          {lang === "sw" ? "Ondoa" : "Remove"}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="justify-self-start"
+                    onClick={() => setBooks([...books, ""])}
+                  >
+                    {lang === "sw" ? "+ Ongeza kitabu" : "+ Add another book"}
+                  </Button>
+                </div>
+              </details>
+            )}
             {plan?.shortage ? (
               <p role="alert" className="text-sm text-destructive sm:col-span-2">
                 {lang === "sw"
@@ -601,7 +676,11 @@ function Wizard() {
                 inputMode="tel"
                 placeholder="0712 345 678"
                 value={f.phone_number}
-                onChange={set("phone_number")}
+                onChange={(e) => {
+                  if (detectNetwork(e.target.value) !== detectNetwork(f.phone_number))
+                    setPaymentProvider("");
+                  set("phone_number")(e);
+                }}
               />
               <p className="text-xs text-muted-foreground">
                 {lang === "sw"
@@ -612,11 +691,11 @@ function Wizard() {
             <div className="grid gap-1.5">
               <Label>Mobile money network</Label>
               <Select
-                value={paymentProvider}
+                value={paymentProvider || detectNetwork(f.phone_number)}
                 onValueChange={(v) => setPaymentProvider(v as MobileNetwork)}
               >
                 <SelectTrigger aria-label="Mobile money network">
-                  <SelectValue />
+                  <SelectValue placeholder={lang === "sw" ? "Chagua mtandao" : "Choose network"} />
                 </SelectTrigger>
                 <SelectContent>
                   {MOBILE_NETWORKS.map((network) => (
@@ -628,8 +707,8 @@ function Wizard() {
               </Select>
               <p className="text-xs text-muted-foreground">
                 {lang === "sw"
-                  ? "Maelekezo ya mtandao huu yataonekana kwenye ukurasa wa hakiki."
-                  : "You can pay from the preview using this network."}
+                  ? "Lipa Namba pekee. Hakiki mtandao na ubadilishe ikihitajika."
+                  : "Lipa Namba only. Check the suggested network and change it if needed."}
               </p>
             </div>
           </div>
@@ -648,7 +727,11 @@ function Wizard() {
           </Button>
         ) : (
           <Button
-            disabled={busy || !/^(\+?255|0)[67]\d{8}$/.test(f.phone_number.replace(/\s/g, ""))}
+            disabled={
+              busy ||
+              !(paymentProvider || detectNetwork(f.phone_number)) ||
+              !/^(\+?255|0)[67]\d{8}$/.test(f.phone_number.replace(/\s/g, ""))
+            }
             onClick={submit}
           >
             {busy ? "…" : t("generate")}

@@ -52,6 +52,8 @@ function Categories() {
   });
   const settings = useQuery(adminSettingsQuery);
   const [st, setSt] = useState({
+    bulk_discount: 0,
+    bulk_minimum: 5,
     lipa_namba: "",
     lipa_name: "",
     default_year: 2026,
@@ -64,6 +66,8 @@ function Categories() {
   useEffect(() => {
     if (settings.data) {
       setSt({
+        bulk_discount: settings.data.bulk_discount,
+        bulk_minimum: settings.data.bulk_minimum,
         lipa_namba: settings.data.lipa_namba,
         lipa_name: settings.data.lipa_name,
         default_year: settings.data.default_year,
@@ -109,6 +113,8 @@ function Categories() {
           <Label htmlFor="ln">Lipa Namba</Label>
           <Input
             id="ln"
+            inputMode="numeric"
+            pattern="[0-9]+"
             value={st.lipa_namba}
             onChange={(e) => setSt({ ...st, lipa_namba: e.target.value.slice(0, 30) })}
           />
@@ -132,8 +138,38 @@ function Categories() {
             onChange={(e) => setSt({ ...st, default_year: Number(e.target.value) })}
           />
         </div>
-        <Button type="submit" disabled={saveSettings.isPending}>
-          Save payment & year
+        <div className="grid gap-1.5">
+          <Label htmlFor="discount">Bulk discount (%)</Label>
+          <Input
+            id="discount"
+            required
+            type="number"
+            min={0}
+            max={99}
+            step={1}
+            value={st.bulk_discount}
+            onChange={(e) => setSt({ ...st, bulk_discount: Number(e.target.value) })}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="minimum">Minimum documents for discount</Label>
+          <Input
+            id="minimum"
+            type="number"
+            min={4}
+            max={15000}
+            step={1}
+            required
+            value={st.bulk_minimum || ""}
+            onChange={(e) => setSt({ ...st, bulk_minimum: Number(e.target.value) })}
+          />
+        </div>
+        <p className="text-sm text-muted-foreground sm:col-span-2">
+          The discount applies to the entire order once it reaches this document count. Smaller
+          orders pay full price. Set the percentage to 0 to turn off the offer.
+        </p>
+        <Button type="submit" disabled={saveSettings.isPending || !settings.data}>
+          Save settings
         </Button>
         <div className="grid gap-3 sm:col-span-4">
           <p className="font-semibold">Payment instructions per network</p>
@@ -143,11 +179,7 @@ function Categories() {
                 <div className="grid grid-cols-2 gap-2">
                   <div className="grid gap-1">
                     <Label htmlFor={`mn${i}`}>Network name</Label>
-                    <Input
-                      id={`mn${i}`}
-                      value={m.name}
-                      onChange={(e) => setM(i, { name: e.target.value.slice(0, 40) })}
-                    />
+                    <Input id={`mn${i}`} value={m.name} readOnly />
                   </div>
                   <div className="grid gap-1">
                     <Label htmlFor={`mu${i}`}>USSD code</Label>
@@ -181,7 +213,7 @@ function Categories() {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={saveSettings.isPending}>
+            <Button type="submit" disabled={saveSettings.isPending || !settings.data}>
               Save instructions
             </Button>
             <Button
@@ -206,7 +238,7 @@ function Categories() {
               details should appear.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" disabled={saveSettings.isPending}>
+              <Button type="submit" disabled={saveSettings.isPending || !settings.data}>
                 Save teacher SMS
               </Button>
               <Button

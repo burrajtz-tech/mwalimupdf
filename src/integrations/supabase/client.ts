@@ -55,7 +55,7 @@ function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof f
   };
 }
 
-function createSupabaseClient() {
+function createSupabaseClient(publicRead = false) {
   const SUPABASE_URL = localPreview
     ? typeof window === "undefined"
       ? process.env["SUPABASE_URL"]
@@ -79,8 +79,10 @@ function createSupabaseClient() {
     global: {
       fetch: createSupabaseFetch(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY),
     },
+    ...(publicRead ? { accessToken: async () => null } : {}),
     auth: {
-      storage: import.meta.env.MODE === "cloudflare" ? undefined : brokeredPreviewStorage(),
+      storage:
+        publicRead || import.meta.env.MODE === "cloudflare" ? undefined : brokeredPreviewStorage(),
       persistSession: typeof window !== "undefined",
       autoRefreshToken: typeof window !== "undefined",
     },
@@ -97,3 +99,13 @@ export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>,
     return Reflect.get(_supabase, prop, receiver);
   },
 });
+
+// Public planning data must load even when a previous session is no longer valid.
+// This client only supplies the publishable key. Database access policies still apply.
+let catalogClient: ReturnType<typeof createSupabaseClient> | undefined;
+export function catalogTable<
+  T extends "document_categories" | "classes" | "subjects" | "period_configs" | "calendar_terms",
+>(name: T) {
+  catalogClient ??= createSupabaseClient(true);
+  return catalogClient.from(name);
+}

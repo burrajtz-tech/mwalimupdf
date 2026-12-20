@@ -50,8 +50,8 @@ export function LessonOptions({
         </p>
         <p className="text-xs text-muted-foreground">
           {sw
-            ? "Tumia ratiba ileile kwa azimio, andalio na leja ili tarehe na shughuli zilingane."
-            : "Use the same timetable for your scheme, lesson plans and logbook to keep dates and activities aligned."}
+            ? "Tarehe za maandalio zitabaki wazi usipojaza ratiba. Tumia ratiba moja kwa nyaraka zote."
+            : "Lesson plan dates stay blank unless you enter a timetable. Use the same timetable for all documents."}
         </p>
         <div className="space-y-3">
           {(sw

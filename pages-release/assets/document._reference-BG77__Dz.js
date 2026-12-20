@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-B6jttwkn.js";var t=e(),n=()=>(0,t.jsx)(`p`,{className:`p-10 text-center`,children:`Document not found. Check your link or use "Recover a purchase".`});export{n as notFoundComponent};

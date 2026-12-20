@@ -1,8 +1,9 @@
+import { batchOf } from "./bulk";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { canDownload, displayStatus, receiptPattern } from "./document-access";
-import { normalizeMethods } from "./payment-methods";
+import { lipaInstructions } from "./payment-methods";
 import { validOrientation } from "./programme-rules";
 import { validateTimetable } from "./schedule";
 
@@ -21,6 +22,7 @@ const createSchema = z.object({
   arrangement: z.array(z.string().uuid()).max(500),
   options: z
     .object({
+      textbook_references: z.array(z.string().trim().min(1).max(250)).optional(),
       textbook_reference: z.string().trim().max(250).optional(),
       orientation_weeks: z.number().int().min(0).max(8).optional(),
       teaching_slots: z
@@ -128,13 +130,18 @@ export const getOrder = createServerFn({ method: "POST" })
   });
 
 export const getDocument = createServerFn({ method: "POST" })
-  .validator((d) => accessSchema.parse(d))
+  .validator((d) =>
+    accessSchema.extend({ index: z.number().int().nonnegative().default(0) }).parse(d),
+  )
   .handler(async ({ data }) => {
     const { readOrder } = await import("./orders.server");
     const order = await readOrder(data);
     if (!order) throw new Error("Document not found.");
     const { loadDocument } = await import("./document.server");
-    return loadDocument(order);
+    const batch = batchOf(order.options);
+    const entry = batch?.items[data.index];
+    if (!entry && data.index !== 0) throw new Error("Invalid document selection.");
+    return loadDocument(entry ? { ...order, ...entry, options: {} } : order);
   });
 
 // The customer can report activity and a transaction ID but cannot set a price,
@@ -178,8 +185,9 @@ export const reportPayment = createServerFn({ method: "POST" })
       .select("lipa_namba, payment_methods")
       .maybeSingle();
     if (
-      !settings?.lipa_namba.trim() ||
-      !normalizeMethods(settings.payment_methods).some((method) => method.name === data.network)
+      !settings ||
+      !/^\d+$/.test(settings.lipa_namba.trim()) ||
+      !lipaInstructions(settings.payment_methods).some((method) => method.name === data.network)
     )
       throw new Error("Payment instructions are unavailable.");
     const at = new Date().toISOString();
@@ -218,7 +226,7 @@ export const recoverOrders = createServerFn({ method: "POST" })
     const { data: orders } = await supabaseAdmin
       .from("document_orders")
       .select(
-        "reference, recovery_token, status, provider, year, created_at, phone_number, teacher_name, school_name, document_categories(name_en), subjects(name), classes(name)",
+        "reference, options, recovery_token, status, provider, year, created_at, phone_number, teacher_name, school_name, document_categories(name_en), subjects(name), classes(name)",
       )
       .like("phone_number", `%${last9}`)
       .order("created_at", { ascending: false })
@@ -237,7 +245,9 @@ export const recoverOrders = createServerFn({ method: "POST" })
         created_at: o.created_at,
         teacher_name: o.teacher_name,
         school_name: o.school_name,
-        category: o.document_categories?.name_en ?? "",
+        category: batchOf(o.options)
+          ? "Bulk · " + batchOf(o.options)?.items.length + " documents"
+          : (o.document_categories?.name_en ?? ""),
         subject: o.subjects?.name ?? "",
         klass: o.classes?.name ?? "",
       }));

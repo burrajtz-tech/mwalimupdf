@@ -12,12 +12,14 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BulkRouteImport } from './routes/bulk'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as DocumentReferenceRouteImport } from './routes/document.$reference'
 import { Route as GenerateSlugRouteImport } from './routes/generate.$slug'
+import { Route as InfoPageRouteImport } from './routes/info.$page'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin/audit'
 import { Route as AuthenticatedAdminCalendarRouteImport } from './routes/_authenticated/admin/calendar'
@@ -39,6 +41,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BulkRoute = BulkRouteImport.update({
+  id: '/bulk',
+  path: '/bulk',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RecoverRoute = RecoverRouteImport.update({
@@ -69,6 +76,11 @@ const DocumentReferenceRoute = DocumentReferenceRouteImport.update({
 const GenerateSlugRoute = GenerateSlugRouteImport.update({
   id: '/generate/$slug',
   path: '/generate/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InfoPageRoute = InfoPageRouteImport.update({
+  id: '/info/$page',
+  path: '/info/$page',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -120,12 +132,14 @@ const AuthenticatedAdminSubjectsRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/bulk': typeof BulkRoute
   '/recover': typeof RecoverRoute
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/document/$reference': typeof DocumentReferenceRoute
   '/generate/$slug': typeof GenerateSlugRoute
+  '/info/$page': typeof InfoPageRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/calendar': typeof AuthenticatedAdminCalendarRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
@@ -138,11 +152,13 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/bulk': typeof BulkRoute
   '/recover': typeof RecoverRoute
   '/reset-password': typeof ResetPasswordRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/document/$reference': typeof DocumentReferenceRoute
   '/generate/$slug': typeof GenerateSlugRoute
+  '/info/$page': typeof InfoPageRoute
   '/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/admin/calendar': typeof AuthenticatedAdminCalendarRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
@@ -157,12 +173,14 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/bulk': typeof BulkRoute
   '/recover': typeof RecoverRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/document/$reference': typeof DocumentReferenceRoute
   '/generate/$slug': typeof GenerateSlugRoute
+  '/info/$page': typeof InfoPageRoute
   '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
   '/_authenticated/admin/calendar': typeof AuthenticatedAdminCalendarRoute
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
@@ -177,12 +195,14 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/bulk'
     | '/recover'
     | '/reset-password'
     | '/admin'
     | '/dashboard'
     | '/document/$reference'
     | '/generate/$slug'
+    | '/info/$page'
     | '/admin/audit'
     | '/admin/calendar'
     | '/admin/categories'
@@ -195,11 +215,13 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/bulk'
     | '/recover'
     | '/reset-password'
     | '/dashboard'
     | '/document/$reference'
     | '/generate/$slug'
+    | '/info/$page'
     | '/admin/audit'
     | '/admin/calendar'
     | '/admin/categories'
@@ -213,12 +235,14 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/bulk'
     | '/recover'
     | '/reset-password'
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/document/$reference'
     | '/generate/$slug'
+    | '/info/$page'
     | '/_authenticated/admin/audit'
     | '/_authenticated/admin/calendar'
     | '/_authenticated/admin/categories'
@@ -233,10 +257,12 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  BulkRoute: typeof BulkRoute
   RecoverRoute: typeof RecoverRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   DocumentReferenceRoute: typeof DocumentReferenceRoute
   GenerateSlugRoute: typeof GenerateSlugRoute
+  InfoPageRoute: typeof InfoPageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -260,6 +286,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bulk': {
+      id: '/bulk'
+      path: '/bulk'
+      fullPath: '/bulk'
+      preLoaderRoute: typeof BulkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/recover': {
@@ -302,6 +335,13 @@ declare module '@tanstack/react-router' {
       path: '/generate/$slug'
       fullPath: '/generate/$slug'
       preLoaderRoute: typeof GenerateSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/info/$page': {
+      id: '/info/$page'
+      path: '/info/$page'
+      fullPath: '/info/$page'
+      preLoaderRoute: typeof InfoPageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -405,10 +445,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  BulkRoute: BulkRoute,
   RecoverRoute: RecoverRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   DocumentReferenceRoute: DocumentReferenceRoute,
   GenerateSlugRoute: GenerateSlugRoute,
+  InfoPageRoute: InfoPageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

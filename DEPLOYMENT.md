@@ -4,7 +4,7 @@
 
 Connect the repository root on branch `main`. Select framework preset **None**, build command `npm run build:pages`, output directory `pages-release` and Node.js 24. The standard `npm run build` also selects Pages when Cloudflare sets `CF_PAGES=1`. The build produces a Pages Function in advanced mode and static assets. The root `wrangler.jsonc` configures Browser Run and Node compatibility.
 
-Set `SUPABASE_SERVICE_ROLE_KEY` as an encrypted production secret under Settings → Variables and Secrets. Redeploy after changing it. The original project's public URL and publishable key are in `build/pages-public.json`. To change projects, override both public variables together. Verify the database migrations and allow the production site and its `/reset-password` redirect in Supabase Auth. Local preview records are excluded. The repository includes a production build for Pages projects with a blank build command. Refresh `pages-release` with `npm run build:pages` before committing app changes.
+Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the authorized independent backend in the Pages build environment. Set the matching `SUPABASE_SERVICE_ROLE_KEY` as an encrypted server secret. Verify the schema and Google OAuth redirects before release. The build requires explicit public settings. Do not leave the build command blank. Generated output and local records are excluded from Git.
 
 Test with `npm run build:pages` followed by `npx wrangler pages dev pages-release`. Never publish the repository root or a Node build as static files.
 

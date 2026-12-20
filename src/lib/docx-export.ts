@@ -5,6 +5,7 @@ export async function exportPagesToWord(
   root: HTMLElement,
   filename: string,
   progress?: ExportProgress,
+  returnBlob = false,
 ) {
   const d = await import("docx");
   const pages = Array.from(root.querySelectorAll<HTMLElement>(".doc-page"));
@@ -32,7 +33,7 @@ export async function exportPagesToWord(
         }),
     );
   };
-  const sections = pages.map((page, index) => {
+  const prepare = (page: HTMLElement, index: number) => {
     const landscape = page.dataset["orientation"] === "landscape";
     const pageWidth = landscape ? 16838 : 11906;
     const margin = landscape ? 680 : 567;
@@ -166,9 +167,19 @@ export async function exportPagesToWord(
         : {}),
       children,
     };
-  });
+  };
+  const sections = [];
+  let last = performance.now();
+  for (const [i, page] of pages.entries()) {
+    sections.push(prepare(page, i));
+    if (performance.now() - last > 32) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      last = performance.now();
+    }
+  }
   progress?.(85, "Packing Word document");
   const blob = await d.Packer.toBlob(new d.Document({ sections }));
+  if (returnBlob) return blob;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -178,4 +189,5 @@ export async function exportPagesToWord(
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   progress?.(100, "Ready");
+  return blob;
 }

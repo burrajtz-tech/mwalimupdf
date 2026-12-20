@@ -1,1 +1,0 @@
-function e(e){return e.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,` `).trim()}function t(t,n){let r=e(t);return r.length>0&&r===e(n??``)}export{t as schoolMatches};

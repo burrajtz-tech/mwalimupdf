@@ -18,6 +18,7 @@ describe("Worker public build configuration", () => {
   it.each([
     "",
     "http://project.invalid",
+    "https://example.lovable.cloud",
     "https://project.invalid/rest/v1",
     "https://test@project.invalid",
   ])("rejects unsafe project origins (%s)", (url) => {

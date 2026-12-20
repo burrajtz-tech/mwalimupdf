@@ -1,3 +1,4 @@
+import { batchOf } from "@/lib/bulk";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,7 +26,7 @@ function Dashboard() {
       const { data, error } = await supabase
         .from("document_orders")
         .select(
-          "reference, recovery_token, status, amount_tzs, created_at, document_categories(name_en), subjects(name), classes(name)",
+          "reference, options, recovery_token, status, amount_tzs, created_at, document_categories(name_en), subjects(name), classes(name)",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
@@ -58,7 +59,15 @@ function Dashboard() {
               >
                 <div className="min-w-0">
                   <p className="truncate font-semibold">
-                    {o.document_categories?.name_en} · {o.subjects?.name} · {o.classes?.name}
+                    {batchOf(o.options)
+                      ? "Bulk · " +
+                        batchOf(o.options)?.items.length +
+                        " documents" +
+                        (batchOf(o.options)?.discount
+                          ? " · " + batchOf(o.options)?.discount + "% off"
+                          : "")
+                      : o.document_categories?.name_en}{" "}
+                    · {o.subjects?.name} · {o.classes?.name}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {o.reference} · {new Date(o.created_at).toLocaleDateString()}
