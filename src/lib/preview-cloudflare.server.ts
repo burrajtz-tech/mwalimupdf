@@ -4,10 +4,6 @@ import { capturePreview, type PreviewInput, previewContext } from "./preview-pag
 
 // Worker requests cannot share a browser connection or a node:fs executable.
 export async function renderPreview(props: PreviewInput) {
-  if (!env.BROWSER) {
-    console.warn("Missing Cloudflare BROWSER binding.");
-    throw new Error("Browser unavailable");
-  }
   const browser = await launch(env.BROWSER);
   try {
     const context = await browser.newContext(previewContext);
