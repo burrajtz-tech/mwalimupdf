@@ -50,7 +50,16 @@ export async function loadDocument(order: NonNullable<Awaited<ReturnType<typeof 
     options: order.options as DocOptions,
   };
   if (canDownload(order)) return { kind: "full" as const, props };
-  const { renderPreview } = await import("./preview.server");
-  const { pages, total } = await renderPreview(props);
-  return { kind: "preview" as const, pages, total, landscape: props.layout !== "lesson_plan" };
+  const base = { kind: "preview" as const, landscape: props.layout !== "lesson_plan" };
+  try {
+    const { renderPreview } = await import("./preview.server");
+    const { pages, total } = await renderPreview(props);
+    if (!pages.length) throw new Error("No preview pages");
+    return { ...base, pages, total, simplified: false };
+  } catch {
+    // Keep errors free of user content, credentials and browser session URLs.
+    console.warn("Preview rendering unavailable. Using a limited sample.");
+    const { samplePreview } = await import("./preview-sample.server");
+    return { ...base, ...samplePreview(props) };
+  }
 }
