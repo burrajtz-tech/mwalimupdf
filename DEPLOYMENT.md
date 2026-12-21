@@ -2,7 +2,7 @@
 
 ## Cloudflare Pages at mwalimupdf.pages.dev
 
-Connect the repository root on branch `main`. Select framework preset **None**, build command `npm run build:pages`, output directory `pages-release` and Node.js 24. The standard `npm run build` also selects Pages when Cloudflare sets `CF_PAGES=1`. The build produces a Pages Function in advanced mode and static assets. The root `wrangler.jsonc` configures Node compatibility. Free Preview requires the [private PDF renderer](DEPLOYMENT.md#private-pdf-renderer).
+Connect the repository root on branch `main`. Select framework preset **None**, build command `npm run build:pages`, output directory `pages-release` and Node.js 24. The standard `npm run build` also selects Pages when Cloudflare sets `CF_PAGES=1`. The build produces a Pages Function in advanced mode and static assets. The root `wrangler.jsonc` configures Node compatibility. The browser renders Free Preview using the same layout as the paid export.
 
 Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the authorized independent backend in the Pages build environment. Set the matching `SUPABASE_SERVICE_ROLE_KEY` as an encrypted server secret. Verify the schema and Google OAuth redirects before release. The build requires explicit public settings. Do not leave the build command blank. Generated output and local records are excluded from Git.
 
@@ -10,7 +10,7 @@ Test with `npm run build:pages` followed by `npx wrangler pages dev pages-releas
 
 ## Separate deployment to Workers
 
-Use **Cloudflare Workers with Static Assets** for the TanStack Start application. The server renders pages, checks document access and handles payment submissions. A static upload of the browser files alone cannot perform those functions. Hosted Supabase supplies PostgreSQL and authentication. The private Node renderer generates watermarked previews.
+Use **Cloudflare Workers with Static Assets** for the TanStack Start application. The server renders pages, checks document access and handles payment submissions. A static upload of the browser files alone cannot perform those functions. Hosted Supabase supplies PostgreSQL and authentication. The user’s browser generates watermarked preview images.
 
 ## 1. Set up Workers Builds
 
@@ -32,11 +32,9 @@ In **Workers & Pages**, create a **Worker** and connect the GitHub repository. S
 
 The deploy script runs `wrangler deploy --config dist/server/wrangler.json`. The Vite plugin writes this file with both output paths. Build and deploy from the same checkout. The Node build and Cloudflare build each replace `dist/`. Run the Cloudflare build last. For Pages, use the settings at the top of this guide.
 
-## Private PDF renderer
+## Browser preview
 
-On a trusted host with sandboxed Chromium and Node.js 24, build the same commit with `npm ci` and `npm run build` outside Pages. Set `CHROMIUM_PATH` if Chromium is outside the standard Linux paths. Set a random `PDF_RENDERER_SECRET` of at least 32 characters and run `npm run start:renderer`. The listener defaults to 127.0.0.1 on port 3100. Use a TLS reverse proxy with a timeout over 50 seconds and a 24 MiB request limit. Restrict access to the app. Never log request bodies or authorization headers. The renderer handles private teaching data and needs no database credentials.
-
-Set both runtime values below on Pages or Workers. Keep them out of client builds. Without the renderer, unpaid previews fail closed. The standalone Node app runs Chromium directly and needs neither runtime value.
+No renderer service or browser binding is needed. An unpaid request returns two planned lessons or a limited sample of up to 18 table rows for browser measurement. The browser shows at most two watermarked JPEGs, counting the cover as page 1. Table wrapping varies with the device, so the sample can include rows outside the displayed area or end early. The browser can inspect sample text before watermarking. Only verified payments unlock full exports.
 
 ## 2. Set variables in the right place
 
@@ -48,8 +46,6 @@ Use keys from **one** Supabase project. Every value with a `VITE_` prefix can ap
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Workers Builds → build variables | Required publishable key or legacy `anon` JWT |
 | `SUPABASE_SERVICE_ROLE_KEY` | Worker → Settings → Variables and Secrets → Secret | Required server key, either a Supabase secret key or the legacy `service_role` JWT. This bypasses row-level security |
 | `LOVABLE_API_KEY` | Worker → Settings → Variables and Secrets → Secret | Optional for administrator AI syllabus drafting through the Lovable gateway. Workbook uploads work without it |
-| `PDF_RENDERER_URL` | Server runtime | Trusted HTTPS origin serving POST /internal/preview |
-| `PDF_RENDERER_SECRET` | Encrypted runtime secret | Same random key as the renderer |
 | `NODE_VERSION` | Build variable, if needed | Use `24` if the build image overrides `.nvmrc` |
 
 The Worker reuses the two public build values for server calls. Changing either requires a new build. Set runtime secrets before enabling real traffic. Store them only in the Worker, never in build variables, source files, issue reports, screenshots or GitHub Actions logs. Use separate projects and credentials for staging and production.
@@ -92,7 +88,7 @@ npm run check:cloudflare
 npm run test:cloudflare
 ```
 
-The migration test creates a temporary local database. The Wrangler check is a dry run. The Worker smoke test intercepts outgoing database calls and uses fictional records. The smoke test stubs the renderer and checks that unpaid responses contain only two JPEG previews and exclude protected lesson text. Verify real rendering separately.
+The migration test creates a temporary local database. The Wrangler check is a dry run. The Worker smoke test intercepts outgoing database calls and uses fictional records. The smoke test checks the limited preview response and verifies that later content stays private. Verify real rendering separately.
 
 For interactive testing, copy `.dev.vars.example` to the ignored `.dev.vars` and set a test project's server key. Use matching public values for the build, then run `npm run preview:cloudflare`. Treat all files in `dist/` as private build output. Wrangler uploads the configured Worker modules and static assets. Keep the entire build directory out of source control.
 
@@ -102,9 +98,9 @@ For a manual release, use `npx wrangler login` with your Cloudflare account. Add
 
 - Test the Worker hostname before moving DNS. The homepage should show current pricing and promotions. Check a direct visit to the generator, sign-up, sign-in, password reset and the built-in access checks for `/admin`. The local development route `/local` should return 404.
 - On staging, exercise all three generators. An invalid link must fail. Before payment, check that at most two watermarked page images appear and that downloads remain unavailable. Confirm that **Orders** shows the viewing teacher. Submitting a transaction ID must leave the order locked. Only confirm real funds after checking the merchant account. Use a separate test project to check the paid flow and verify Word and PDF downloads.
-- Review rate limits for recovery, order creation and browser rendering. Recovery uses a phone number and school name. Treat document URLs as private access links. Exclude tokens and query strings from analytics and log exports. Avoid cache rules that override the Worker's private response headers.
+- Review rate limits for recovery, order creation and preview requests. Recovery uses a phone number and school name. Treat document URLs as private access links. Exclude tokens and query strings from analytics and log exports. Avoid cache rules that override the Worker's private response headers.
 - Add the intended custom domain under **Domains & Routes**. Check TLS, redirects and auth callback URLs. The default deployment also enables the Worker hostname. If only the custom domain should serve traffic, configure its route first and set `workers_dev` to `false` for the next release.
-- Monitor Worker errors, CPU and memory usage, browser session limits and Supabase logs. Roll back application code through Worker deployments if needed. A Worker rollback leaves the database unchanged. Restore database backups or apply a reviewed corrective migration separately.
+- Monitor Worker errors, CPU and memory usage, and Supabase logs. Roll back application code through Worker deployments if needed. A Worker rollback leaves the database unchanged. Restore database backups or apply a reviewed corrective migration separately.
 
 ## Dependencies and maintenance
 

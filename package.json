@@ -20,8 +20,7 @@
     "preview:cloudflare": "vite preview --mode cloudflare",
     "test:cloudflare": "node scripts/smoke-worker.mjs",
     "test:migrations": "node scripts/test-migrations.mjs",
-    "build:pages": "node scripts/build.mjs --pages",
-    "start:renderer": "node scripts/pdf-renderer.mjs"
+    "build:pages": "node scripts/build.mjs --pages"
   },
   "overrides": {
     "shell-quote": ">=1.11.0",

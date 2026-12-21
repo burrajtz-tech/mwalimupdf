@@ -3,7 +3,7 @@ import { PREVIEW_CONTENT_PAGES } from "./document-preview";
 export type ExportProgress = (percent: number, stage: string) => void;
 
 // Burn the mark into the pixels BEFORE the only JPEG encoding. No PDF layer,
-// CSS element or separate clean image is available to the preview viewer.
+// CSS element or separate clean image is included in the displayed result.
 function stamp(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
   if (!ctx || !canvas.width || !canvas.height) throw new Error("Cannot watermark page");
@@ -27,7 +27,7 @@ function stamp(canvas: HTMLCanvasElement) {
 }
 
 // Both modes use the same page pixels, encoding, A4 sizing and jsPDF path.
-// Only the private renderer requests preview mode. It has no download action.
+// Only paid exports create a downloadable PDF.
 async function generatePdf(root: HTMLElement, preview: boolean, progress?: ExportProgress) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([
     import("html2canvas-pro"),
@@ -52,20 +52,23 @@ async function generatePdf(root: HTMLElement, preview: boolean, progress?: Expor
     const canvas = await html2canvas(page, { scale: 2, backgroundColor: "#ffffff", useCORS: true });
     if (preview) stamp(canvas);
     const img = canvas.toDataURL("image/jpeg", 0.92);
+    if (preview) {
+      images.push(img);
+      canvas.width = canvas.height = 0;
+      continue;
+    }
     const orientation = landscape ? "l" : "p";
     if (!pdf) pdf = new jsPDF({ orientation, unit: "mm", format: "a4" });
     else pdf.addPage("a4", orientation);
     const w = landscape ? 297 : 210,
       h = landscape ? 210 : 297;
     pdf.addImage(img, "JPEG", 0, 0, w, h);
-    if (preview) images.push(img);
     rendered++;
     progress?.(
       Math.round(5 + (rendered / pages.length) * 85),
       `Rendering page ${rendered} of ${pages.length}`,
     );
   }
-  if (!pdf) throw new Error("Nothing to export");
   return { pdf, images };
 }
 
@@ -80,6 +83,7 @@ export async function exportPagesToPdf(
   progress?: ExportProgress,
 ) {
   const { pdf } = await generatePdf(root, false, progress);
+  if (!pdf) throw new Error("Nothing to export");
   progress?.(95, "Packing PDF");
   const blob = pdf.output("blob");
   const url = URL.createObjectURL(blob);

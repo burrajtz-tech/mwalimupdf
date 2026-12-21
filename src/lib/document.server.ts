@@ -50,13 +50,6 @@ export async function loadDocument(order: NonNullable<Awaited<ReturnType<typeof 
     options: order.options as DocOptions,
   };
   if (canDownload(order)) return { kind: "full" as const, props };
-  const { renderPreview } = await import("./preview.server");
-  // Keep payment fields and unrelated bulk assignments out of the renderer.
-  const {
-    payment_provider: _provider,
-    bulk: _batch,
-    ...options
-  } = (props.options ?? {}) as DocOptions & { bulk?: unknown };
-  const { pages, total } = await renderPreview({ ...props, options });
-  return { kind: "preview" as const, pages, total, landscape: props.layout !== "lesson_plan" };
+  const { previewInput } = await import("./preview.server");
+  return { kind: "preview" as const, input: previewInput(props) };
 }

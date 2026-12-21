@@ -94,14 +94,19 @@ function DocumentPage() {
   const allowed = !!o && canDownload(o);
   const doc = useQuery({
     queryKey: ["document-data", reference, token, allowed, index],
-    queryFn: () => getDocument({ data: { reference, token, index } }),
+    queryFn: async ({ signal }) => {
+      const result = await getDocument({ data: { reference, token, index }, signal });
+      if (result.kind === "full") return result;
+      const { renderPreview } = await import("@/components/docs/render-preview");
+      return renderPreview(result.input, signal);
+    },
     enabled: !!o,
     retry: false,
     staleTime: Infinity,
     gcTime: 0,
   });
   const unlocked = allowed && doc.data?.kind === "full";
-  const preview = !allowed && doc.data?.kind === "preview" ? doc.data : null;
+  const preview = !allowed && doc.data?.kind === "images" ? doc.data : null;
   const hasPreview = !!preview;
   useEffect(() => {
     if (unlocked) return;
@@ -260,10 +265,10 @@ function DocumentPage() {
                 {o.payment_submitted_at
                   ? L("Awaiting payment verification", "Inasubiri uthibitisho wa malipo")
                   : L(
-                      preview
+                      preview && preview.total !== null
                         ? `${preview.pages.length} shown · ${preview.total - preview.pages.length} hidden · Cover locked`
                         : "Free preview · Up to two watermarked pages",
-                      preview
+                      preview && preview.total !== null
                         ? `Kurasa ${preview.pages.length} zinaonekana · ${preview.total - preview.pages.length} zimefichwa · Jalada limefungwa`
                         : "Hakiki ya bure · Hadi kurasa mbili zenye alama ya maji",
                     )}
@@ -368,8 +373,12 @@ function DocumentPage() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">
               {L(
-                `Preview shows ${preview.pages.length} content ${preview.pages.length === 1 ? "page" : "pages"} without the cover. Pay to unlock the cover and ${preview.total === 1 ? "the full content page" : "all " + preview.total + " content pages"}.`,
-                `Hakiki inaonyesha kurasa ${preview.pages.length} bila jalada. Lipa kufungua jalada na kurasa zote ${preview.total}.`,
+                preview.total === null
+                  ? "Preview shows pages 2 and 3. Pay to unlock the cover and all content pages."
+                  : `Preview shows ${preview.pages.length} content ${preview.pages.length === 1 ? "page" : "pages"} without the cover. Pay to unlock the cover and ${preview.total === 1 ? "the full content page" : "all " + preview.total + " content pages"}.`,
+                preview.total === null
+                  ? "Hakiki inaonyesha kurasa za 2 na 3. Lipa kufungua jalada na kurasa zote."
+                  : `Hakiki inaonyesha kurasa ${preview.pages.length} bila jalada. Lipa kufungua jalada na kurasa zote ${preview.total}.`,
               )}
             </p>
             <Button variant="outline" size="sm" onClick={() => setZoom((v) => !v)}>
@@ -390,13 +399,13 @@ function DocumentPage() {
               >
                 <figcaption className="mb-2 text-sm font-medium">
                   {L("Page ", "Ukurasa ")}
-                  {i + 1}
+                  {i + 2}
                 </figcaption>
                 <img
                   src={src}
                   alt={
                     L("Watermarked preview page ", "Ukurasa wa hakiki wenye alama ya maji ") +
-                    (i + 1)
+                    (i + 2)
                   }
                   draggable={false}
                   className="pointer-events-none block w-full select-none border bg-white"

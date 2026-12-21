@@ -30,12 +30,9 @@ Use Node.js 24 LTS and npm. Open a terminal in the extracted project folder and 
 
 ```sh
 npm ci
-npx playwright-core install chromium
 npm run build
 npm start
 ```
-
-The server uses Chromium for the watermarked pages. If Chromium or Chrome is already installed, you can skip the browser installation step and set `CHROMIUM_PATH` to its executable. On Linux the server detects common system locations automatically.
 
 Visit [MwalimuPDF](http://localhost:3000/). For development, use `npm run dev` instead of the build and start commands. The first startup creates a local PostgreSQL database through Tinbase and PGlite. Leave the terminal open while using the site. Stop the server with Ctrl+C. Only run one server per data directory.
 
@@ -43,7 +40,7 @@ Visit [MwalimuPDF](http://localhost:3000/). For development, use `npm run dev` i
 
 1. Select **Scheme of Work** and choose **Geography**, **Form Two**, and **2026**. Use a fictional teacher and school.
 2. Keep the default order or arrange topics yourself. Use a test number such as `0712 345 678`.
-3. Select **Generate preview** to see up to two watermarked content pages. To test full downloads without sending money, use a separate test database and choose **Exempt** as an administrator on the test order.
+3. Select **Generate preview** to see up to two watermarked content pages.
 4. Use **Recover a purchase** with the same number and school. Signing in before creating a document also saves it in **My documents**.
 
 For a lesson plan with a timetable, try **Physics**, **Form One**, with three periods per week. For a Swahili logbook, choose **Primary**, **Kuhesabu**, **Darasa la Kwanza**.
@@ -84,9 +81,8 @@ Open **Admin → News & Promos**, also linked from Categories. Add a news story 
 
 ## Preview and payment access
 
-Apply `0010_document_access.sql` to a hosted database already at migration 0009. The local server migrates on startup. Existing demo payments return to pending status, retaining their test metadata. Confirmed payments and administrator exemptions keep their access.
+Apply `0010_document_access.sql` to a hosted database already at migration 0009. The local server migrates on startup. Existing demo payments return to pending status, retaining their test metadata. Only verified payments unlock exports.
 
-* The planning steps use topic summaries and period counts. Only the server and admins can read the complete workbook content. A separate browser context with networking disabled renders up to two watermarked pages for each unpaid preview.
+* The planning steps use topic summaries and period counts. Only the server and admins can read the complete workbook content. The browser draws up to two watermarked pages using a limited sample. Users can inspect this sample in developer tools.
 * In **Admin → Categories**, verify the merchant name, Lipa Namba, network instructions and prices. A teacher can use **Proceed to pay** from the document or return via **Recover a purchase**. The website displays payment instructions. The transfer itself is made through the mobile network.
 * In **Admin → Orders**, review the teacher, school, phone number, document, preview activity and transaction ID. The list shows the 1,000 most recently active orders. Match the receipt to your merchant statement and verify the amount before selecting **Mark paid** and **Confirm payment**. The transaction ID alone does not grant access. A confirmed transaction ID can only be used on one paid document.
-* **Exempt** is a separate, logged administrator decision to grant access without requiring payment. Only verified payments and exemptions unlock the full PDF and Word downloads. Downloads are manual so teachers can choose their format.

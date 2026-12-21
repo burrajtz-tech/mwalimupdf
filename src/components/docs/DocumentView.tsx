@@ -53,7 +53,11 @@ type Props = {
   language?: DocumentLanguage;
 };
 
-type PlannedProps = Props & { programme: ReturnType<typeof makeProgramme> };
+type PlannedProps = Omit<Props, "items"> & {
+  legacy: boolean;
+  truncated?: boolean;
+  programme: Pick<ReturnType<typeof makeProgramme>, "rows" | "lessons">;
+};
 const MM = 96 / 25.4;
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -145,8 +149,10 @@ function PagedTable({
   fontSize = "8.5pt",
   language = "en",
   tight = false,
+  truncated,
   contentSignature = "",
 }: {
+  truncated?: boolean;
   contentSignature?: string;
   tight?: boolean;
   head: ReactNode;
@@ -209,11 +215,16 @@ function PagedTable({
         cur.push(i);
       });
       if (cur.length || !out.length) out.push(cur);
-      setPages(out);
+      // A short, capped sample may fit on one sheet despite more weeks being locked.
+      setPages(
+        locked && truncated && out.length === 1
+          ? chunk(rows.length, Math.ceil(rows.length / 2))
+          : out,
+      );
     } finally {
       probe.remove();
     }
-  }, [sig, fontSize, tight, language]);
+  }, [sig, fontSize, tight, language, locked, truncated]);
   const table = (idx: number[], measure = false) => {
     const seen: SchemePageSeen = new Map();
     return (
@@ -373,6 +384,7 @@ const isLegacy = (items: Item[]) =>
   items.length > 0 && weeklyData(items[0]?.document_data)?.format === "legacy";
 
 function LegacyScheme({
+  truncated,
   header,
   terms,
   programme,
@@ -423,6 +435,7 @@ function LegacyScheme({
         />
       )}
       <PagedTable
+        truncated={!!truncated}
         contentSignature={JSON.stringify([rows, header, language, "legacy"])}
         locked={locked}
         running={header}
@@ -501,8 +514,8 @@ function bookReference(
 }
 
 function Scheme(props: PlannedProps) {
-  if (isLegacy(props.items)) return <LegacyScheme {...props} />;
-  const { header, programme, terms, locked, options, language = "en" } = props;
+  if (props.legacy) return <LegacyScheme {...props} />;
+  const { header, programme, terms, locked, options, truncated, language = "en" } = props;
   const t = (text: string) => docLabel(text, language);
   const rows = withBreaks(programme.rows, terms);
   const cols = [
@@ -590,6 +603,7 @@ function Scheme(props: PlannedProps) {
         />
       )}
       <PagedTable
+        truncated={!!truncated}
         first={first}
         contentSignature={JSON.stringify([
           rows,
@@ -904,7 +918,14 @@ function LessonPlans({
     </>
   );
 }
-function Logbook({ header, programme, locked, options = {}, language = "en" }: PlannedProps) {
+function Logbook({
+  truncated,
+  header,
+  programme,
+  locked,
+  options = {},
+  language = "en",
+}: PlannedProps) {
   const t = (text: string) => docLabel(text, language);
   const rows = programme.rows;
   const auto = options.logbook_dates === "auto";
@@ -959,6 +980,7 @@ function Logbook({ header, programme, locked, options = {}, language = "en" }: P
         />
       )}
       <PagedTable
+        truncated={!!truncated}
         contentSignature={JSON.stringify([rows, header, options, language])}
         locked={locked}
         running={header}
@@ -1020,7 +1042,13 @@ export function DocumentView(props: Props) {
     orientation: props.options?.orientation_weeks ?? 0,
     slots: props.options?.teaching_slots ?? [],
   });
-  const planned = { ...props, terms: programme.terms, programme, language };
+  const planned = {
+    ...props,
+    legacy: isLegacy(props.items),
+    terms: programme.terms,
+    programme,
+    language,
+  };
   if (programme.shortage)
     return (
       <p role="alert" className="p-4">
@@ -1029,6 +1057,11 @@ export function DocumentView(props: Props) {
           : "There are fewer teaching periods than activities. Check the calendar and timetable."}
       </p>
     );
+  return <PlannedDocument {...planned} />;
+}
+
+export function PlannedDocument(planned: PlannedProps) {
+  const props = planned;
   return (
     <div className={`relative ${props.locked ? "print-locked" : ""}`}>
       {props.layout === "lesson_plan" ? (

@@ -1,130 +1,117 @@
-import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { randomBytes } from "node:crypto";
-import { spawn } from "node:child_process";
-import { createServer } from "node:http";
-import { once } from "node:events";
-import script from "virtual:preview-renderer";
-import css from "@/styles.css?inline";
-import { checkedPreview, type PreviewInput } from "./preview-pages.server";
+import type { ComponentProps } from "react";
+import type { DocumentView, DocOptions } from "@/components/docs/DocumentView";
+import { PREVIEW_CONTENT_PAGES } from "./document-preview";
+import { makeProgramme } from "./programme";
+import type { Item } from "./schedule";
+import { weeklyData } from "./weekly-workbook";
 
-let active = 0;
+// Bound the measurement input even if the caller modifies the browser code.
+// Table heights depend on fonts and wrapping. Never return all workbook fields
+// or accept a client-controlled page offset or row count.
+const TABLE_LIMIT = PREVIEW_CONTENT_PAGES * 9;
 
-// html2canvas requires a real layout engine. Each job runs the shared PDF
-// generator in a disposable, sandboxed Chromium profile. No public preview
-// route can serve the input, the page DOM or a clean raster.
-export async function renderPreview(props: PreviewInput) {
-  if (active >= 2) throw new Error("Preview busy. Try again shortly.");
-  const chrome =
-    process.env["CHROMIUM_PATH"] ||
-    ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"].find(existsSync);
-  if (!chrome) throw new Error("Configure CHROMIUM_PATH for PDF rendering.");
-  active++;
-  try {
-    return await renderOnce(props, chrome);
-  } finally {
-    active--;
+// Reduce the sample for dense tables. The browser still measures actual rows
+// using the paid layout and rasterizes at most two interior sheets.
+function sampleRows<T extends Item>(rows: T[], log: boolean) {
+  let lines = 0;
+  let count = 0;
+  for (const row of rows.slice(0, TABLE_LIMIT)) {
+    const height = Math.max(
+      4,
+      Math.ceil(row.main_competence.length / (log ? 26 : 18)),
+      Math.ceil(row.specific_competence.length / (log ? 26 : 18)),
+      Math.ceil(row.main_activity.length / (log ? 30 : 20)),
+      row.specific_activities.reduce((n, a) => n + Math.ceil(a.length / (log ? 44 : 32)), 0),
+      log ? 0 : Math.ceil(row.methods.length / 20),
+      log ? 0 : Math.ceil(row.assessment.length / 18),
+      log ? 0 : Math.ceil(row.resources.length / 22),
+    );
+    if (count >= 2 && lines + height > 72) break;
+    lines += height;
+    count++;
   }
+  return rows.slice(0, count);
 }
 
-async function renderOnce(props: PreviewInput, chrome: string) {
-  const path = "/" + randomBytes(32).toString("hex") + "/";
-  const profile = await mkdtemp(join(tmpdir(), "mwalimu-pdf-"));
-  const server = createServer();
-  let child: ReturnType<typeof spawn> | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    server.listen(0, "127.0.0.1");
-    await once(server, "listening");
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("Renderer unavailable");
-    const host = "127.0.0.1:" + address.port;
-    const origin = "http://" + host;
-    const value = await new Promise<unknown>((resolve, reject) => {
-      const fail = () => reject(new Error("PDF preview generation failed."));
-      timer = setTimeout(fail, 45000);
-      server.on("error", fail);
-      server.on("request", (req, res) => {
-        res.setHeader("Cache-Control", "no-store");
-        res.setHeader("Referrer-Policy", "same-origin");
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        if (req.headers.host !== host || !req.url || !req.url.startsWith(path))
-          return res.writeHead(404).end();
-        const file = req.url.slice(path.length);
-        if (file === "result" && req.method === "POST" && req.headers.origin === origin) {
-          const chunks: Buffer[] = [];
-          let size = 0;
-          req.on("error", fail);
-          req.on("data", (chunk: Buffer) => {
-            size += chunk.length;
-            if (size > 17_000_000) {
-              req.destroy();
-              fail();
-            } else chunks.push(chunk);
-          });
-          req.on("end", () => {
-            res.writeHead(204).end();
-            try {
-              resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
-            } catch {
-              fail();
+export function previewInput(props: Omit<ComponentProps<typeof DocumentView>, "locked">) {
+  const { layout, header, items, periodMinutes, periodsPerWeek } = props;
+  const o = props.options ?? {};
+  const options: DocOptions = {
+    ...(o.teaching_slots !== undefined ? { teaching_slots: o.teaching_slots } : {}),
+    ...(o.teaching_days !== undefined ? { teaching_days: o.teaching_days } : {}),
+    ...(o.textbook_reference !== undefined ? { textbook_reference: o.textbook_reference } : {}),
+    ...(o.textbook_references !== undefined ? { textbook_references: o.textbook_references } : {}),
+    ...(o.registered_girls !== undefined ? { registered_girls: o.registered_girls } : {}),
+    ...(o.registered_boys !== undefined ? { registered_boys: o.registered_boys } : {}),
+    ...(o.start_time !== undefined ? { start_time: o.start_time } : {}),
+    ...(o.end_time !== undefined ? { end_time: o.end_time } : {}),
+    ...(o.logbook_dates !== undefined ? { logbook_dates: o.logbook_dates } : {}),
+  };
+  const plan = makeProgramme({
+    items,
+    terms: props.terms,
+    klass: header.klass,
+    subject: header.subject,
+    year: parseInt(String(header.year), 10),
+    advanced: String(header.year).includes("/"),
+    periodsPerWeek,
+    minutes: periodMinutes,
+    orientation: o.orientation_weeks ?? 0,
+    slots: o.teaching_slots ?? [],
+  });
+  if (plan.shortage || !plan.lessons.length) throw new Error("Check the calendar and timetable.");
+  const lesson = layout === "lesson_plan";
+  const log = layout === "logbook";
+  const scheme = !lesson && !log;
+  function fields(row: Item) {
+    const data = weeklyData(row.document_data);
+    return {
+      id: row.id,
+      sequence_order: row.sequence_order,
+      periods: row.periods,
+      main_competence: row.main_competence,
+      specific_competence: row.specific_competence,
+      main_activity: row.main_activity,
+      specific_activities: row.specific_activities,
+      methods: scheme ? row.methods : "",
+      assessment: scheme ? row.assessment : "",
+      reference: log ? "" : row.reference,
+      resources: log ? "" : row.resources,
+      document_data:
+        !log && data
+          ? {
+              version: 3,
+              format: data.format,
+              periods: [] as never[],
+              learning: scheme && data.format === "legacy" ? data.learning : "",
+              remarks: scheme ? data.remarks : "",
             }
-          });
-          return;
-        }
-        if (req.method !== "GET") return res.writeHead(405).end();
-        const send = (type: string, body: string) =>
-          res.writeHead(200, { "Content-Type": type + "; charset=utf-8" }).end(body);
-        if (file === "input") return send("application/json", JSON.stringify(props));
-        if (file === "renderer.js") return send("text/javascript", script);
-        if (file === "styles.css") return send("text/css", css);
-        if (file !== "") return res.writeHead(404).end();
-        res.setHeader(
-          "Content-Security-Policy",
-          "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'self'; frame-src 'self' about:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-        );
-        return send(
-          "text/html",
-          '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="./styles.css"></head><body><div id="document"></div><script src="./renderer.js"></script></body></html>',
-        );
-      });
-      child = spawn(
-        chrome,
-        [
-          "--headless",
-          "--no-first-run",
-          "--no-default-browser-check",
-          "--disable-background-networking",
-          "--disable-extensions",
-          "--disable-sync",
-          "--disable-dev-shm-usage",
-          "--window-size=1250,1250",
-          "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-          "--user-data-dir=" + profile,
-          origin + path,
-        ],
-        {
-          stdio: "ignore",
-          env: { PATH: process.env["PATH"] ?? "", HOME: profile, LANG: "en_US.UTF-8" },
-        },
-      );
-      child.once("error", fail);
-      child.once("exit", fail);
-    });
-    return checkedPreview(value);
-  } finally {
-    clearTimeout(timer);
-    server.close();
-    server.closeAllConnections();
-    if (child?.pid && child.exitCode === null && child.signalCode === null) {
-      const done = once(child, "exit").catch(() => {});
-      child.kill("SIGTERM");
-      const force = setTimeout(() => child?.kill("SIGKILL"), 1500);
-      await done;
-      clearTimeout(force);
-    }
-    await rm(profile, { force: true, recursive: true, maxRetries: 3 });
+          : null,
+    };
   }
+  const rows = lesson
+    ? []
+    : sampleRows(plan.rows, log).map((r) => ({
+        ...fields(r),
+        month: r.month,
+        weeks: r.weeks,
+        startDate: r.startDate,
+        endDate: r.endDate,
+      }));
+  const lessons = lesson
+    ? plan.lessons.slice(0, PREVIEW_CONTENT_PAGES).map((l) => ({ ...l, item: fields(l.item) }))
+    : [];
+  return {
+    layout,
+    header,
+    periodMinutes,
+    periodsPerWeek,
+    options,
+    language: items[0]?.language === "sw" ? ("sw" as const) : ("en" as const),
+    legacy: weeklyData(items[0]?.document_data)?.format === "legacy",
+    terms: plan.terms,
+    programme: { rows, lessons },
+    total: lesson ? plan.lessons.length : null,
+    truncated: !lesson && rows.length < plan.rows.length,
+  };
 }

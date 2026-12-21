@@ -11,7 +11,6 @@ const root = path.resolve("dist/server");
 const config = JSON.parse(await readFile(path.join(root, "wrangler.json"), "utf8"));
 const assets = path.resolve(root, config.assets.directory);
 const secret = randomUUID();
-const rendererSecret = randomUUID();
 const token = randomUUID();
 const base = "https://test.invalid";
 const marker = "private-lesson-fixture";
@@ -35,11 +34,11 @@ const fixtures = {
       name: "Term 1",
       period_type: "teaching",
       start_date: "2026-01-12",
-      end_date: "2026-05-29",
+      end_date: "2026-09-25",
       year: 2026,
     },
   ],
-  content_items: Array.from({ length: 16 }, (_, i) => ({
+  content_items: Array.from({ length: 24 }, (_, i) => ({
     id: String(i),
     main_competence: "Test",
     specific_competence: "Study maps",
@@ -52,7 +51,7 @@ const fixtures = {
     assessment: "Quiz",
     sequence_order: i + 1,
     language: "en",
-    document_data: {},
+    document_data: { private: "private-stage" },
   })),
   announcements: [],
 };
@@ -73,8 +72,6 @@ const worker = new Miniflare(
     ].map((name) => ({ type: "ESModule", path: path.resolve(root, name) })),
     bindings: {
       SUPABASE_SERVICE_ROLE_KEY: secret,
-      PDF_RENDERER_URL: "https://renderer.invalid",
-      PDF_RENDERER_SECRET: rendererSecret,
     },
     assets: {
       directory: assets,
@@ -82,14 +79,6 @@ const worker = new Miniflare(
     },
     outboundService: async (request) => {
       const url = new URL(request.url);
-      if (url.href === "https://renderer.invalid/internal/preview") {
-        assert.equal(request.headers.get("authorization"), "Bearer " + rendererSecret);
-        assert.equal(request.method, "POST");
-        assert.ok((await request.text()).includes(marker));
-        requests.add("renderer");
-        const page = "data:image/jpeg;base64,/9j/2Q==";
-        return Response.json({ total: 4, pages: [page, page] });
-      }
       const table = url.pathname.split("/").at(-1);
       const admin = request.headers.get("apikey") === secret;
       requests.add(table);
@@ -138,7 +127,6 @@ try {
   async function read(route, init) {
     const response = await worker.dispatchFetch(base + route, { redirect: "manual", ...init });
     const body = await response.text();
-    assert.ok(!body.includes(rendererSecret));
     assert.ok(!body.includes(secret), "A runtime-only credential appeared in a response");
     return { code: response.status, headers: response.headers, body };
   }
@@ -181,14 +169,14 @@ try {
     paid.body.includes(marker) && paid.body.includes("full"),
     "Paid fixture was not rendered",
   );
-  assert.ok(!requests.has("renderer"));
   {
     status = "pending";
     const locked = await getDocument();
     assert.equal(locked.code, 200);
-    assert.ok(requests.has("renderer"));
-    assert.equal((locked.body.match(/data:image\/jpeg;base64,/g) ?? []).length, 2);
-    assert.ok(!locked.body.includes(marker));
+    assert.ok(locked.body.includes("preview"));
+    assert.ok(locked.body.includes(marker + " 0"));
+    assert.ok(!locked.body.includes(marker + " 23"));
+    assert.ok(!locked.body.includes("private-stage"));
     assert.ok(!locked.body.includes("data:application/pdf"));
   }
   assert.ok(!incorrectAccess);
