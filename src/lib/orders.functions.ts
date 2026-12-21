@@ -162,7 +162,7 @@ export const recordActivity = createServerFn({ method: "POST" })
       .update(data.stage === "checkout" ? { checkout_at: at } : { previewed_at: at })
       .eq("reference", data.reference)
       .eq("recovery_token", data.token)
-      .eq("status", "pending");
+      .in("status", ["pending", "exempt"]);
     if (error) throw new Error("Could not record activity.");
   });
 
@@ -200,7 +200,7 @@ export const reportPayment = createServerFn({ method: "POST" })
         provider: data.network,
       })
       .eq("id", order.id)
-      .eq("status", "pending")
+      .in("status", ["pending", "exempt"])
       .select("id")
       .single();
     if (error) throw new Error("Could not submit the payment reference.");
@@ -226,7 +226,7 @@ export const recoverOrders = createServerFn({ method: "POST" })
     const { data: orders } = await supabaseAdmin
       .from("document_orders")
       .select(
-        "reference, options, recovery_token, status, provider, year, created_at, phone_number, teacher_name, school_name, document_categories(name_en), subjects(name), classes(name)",
+        "reference, options, recovery_token, status, provider, paid_at, year, created_at, phone_number, teacher_name, school_name, document_categories(name_en), subjects(name), classes(name)",
       )
       .like("phone_number", `%${last9}`)
       .order("created_at", { ascending: false })

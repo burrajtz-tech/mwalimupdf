@@ -1,64 +1,130 @@
 import { existsSync } from "node:fs";
-import type { Browser } from "playwright-core";
-import { capturePreview, type PreviewInput, previewContext } from "./preview-pages.server";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { randomBytes } from "node:crypto";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { once } from "node:events";
+import script from "virtual:preview-renderer";
+import css from "@/styles.css?inline";
+import { checkedPreview, type PreviewInput } from "./preview-pages.server";
 
-let browser: Promise<Browser> | undefined;
-let idle: ReturnType<typeof setTimeout> | undefined;
-let rendering = 0;
-const queue: Array<() => void> = [];
+let active = 0;
 
-async function startBrowser() {
-  const { chromium } = await import("playwright-core");
-  const path =
+// html2canvas requires a real layout engine. Each job runs the shared PDF
+// generator in a disposable, sandboxed Chromium profile. No public preview
+// route can serve the input, the page DOM or a clean raster.
+export async function renderPreview(props: PreviewInput) {
+  if (active >= 2) throw new Error("Preview busy. Try again shortly.");
+  const chrome =
     process.env["CHROMIUM_PATH"] ||
     ["/usr/bin/chromium", "/usr/bin/google-chrome", "/usr/bin/chromium-browser"].find(existsSync);
-  const instance = await chromium.launch({
-    ...(path ? { executablePath: path } : {}),
-    headless: true,
-    timeout: 15_000,
-    // Do not pass database keys or auth secrets to the rendering process.
-    env: { PATH: process.env["PATH"] ?? "", LANG: "en_US.UTF-8" },
-  });
-  instance.on("disconnected", () => {
-    const active = browser;
-    void active
-      ?.then((b) => {
-        if (b === instance && active === browser) browser = undefined;
-      })
-      .catch(() => {});
-  });
-  return instance;
+  if (!chrome) throw new Error("Configure CHROMIUM_PATH for PDF rendering.");
+  active++;
+  try {
+    return await renderOnce(props, chrome);
+  } finally {
+    active--;
+  }
 }
 
-export async function renderPreview(props: PreviewInput) {
-  // Bound the number of simultaneous pages, and release Chromium when idle.
-  if (rendering >= 2) {
-    if (queue.length >= 10) throw new Error("Preview service busy. Please try again shortly.");
-    await new Promise<void>((resume) => queue.push(resume));
-  }
-  rendering++;
-  clearTimeout(idle);
+async function renderOnce(props: PreviewInput, chrome: string) {
+  const path = "/" + randomBytes(32).toString("hex") + "/";
+  const profile = await mkdtemp(join(tmpdir(), "mwalimu-pdf-"));
+  const server = createServer();
+  let child: ReturnType<typeof spawn> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const instance = await (browser ??= startBrowser().catch((error) => {
-      browser = undefined;
-      throw error;
-    }));
-    const context = await instance.newContext(previewContext);
-    try {
-      return await capturePreview(await context.newPage(), props);
-    } finally {
-      await context.close();
-    }
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Renderer unavailable");
+    const host = "127.0.0.1:" + address.port;
+    const origin = "http://" + host;
+    const value = await new Promise<unknown>((resolve, reject) => {
+      const fail = () => reject(new Error("PDF preview generation failed."));
+      timer = setTimeout(fail, 45000);
+      server.on("error", fail);
+      server.on("request", (req, res) => {
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("Referrer-Policy", "same-origin");
+        res.setHeader("X-Content-Type-Options", "nosniff");
+        if (req.headers.host !== host || !req.url || !req.url.startsWith(path))
+          return res.writeHead(404).end();
+        const file = req.url.slice(path.length);
+        if (file === "result" && req.method === "POST" && req.headers.origin === origin) {
+          const chunks: Buffer[] = [];
+          let size = 0;
+          req.on("error", fail);
+          req.on("data", (chunk: Buffer) => {
+            size += chunk.length;
+            if (size > 17_000_000) {
+              req.destroy();
+              fail();
+            } else chunks.push(chunk);
+          });
+          req.on("end", () => {
+            res.writeHead(204).end();
+            try {
+              resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+            } catch {
+              fail();
+            }
+          });
+          return;
+        }
+        if (req.method !== "GET") return res.writeHead(405).end();
+        const send = (type: string, body: string) =>
+          res.writeHead(200, { "Content-Type": type + "; charset=utf-8" }).end(body);
+        if (file === "input") return send("application/json", JSON.stringify(props));
+        if (file === "renderer.js") return send("text/javascript", script);
+        if (file === "styles.css") return send("text/css", css);
+        if (file !== "") return res.writeHead(404).end();
+        res.setHeader(
+          "Content-Security-Policy",
+          "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'self'; frame-src 'self' about:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        );
+        return send(
+          "text/html",
+          '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="./styles.css"></head><body><div id="document"></div><script src="./renderer.js"></script></body></html>',
+        );
+      });
+      child = spawn(
+        chrome,
+        [
+          "--headless",
+          "--no-first-run",
+          "--no-default-browser-check",
+          "--disable-background-networking",
+          "--disable-extensions",
+          "--disable-sync",
+          "--disable-dev-shm-usage",
+          "--window-size=1250,1250",
+          "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+          "--user-data-dir=" + profile,
+          origin + path,
+        ],
+        {
+          stdio: "ignore",
+          env: { PATH: process.env["PATH"] ?? "", HOME: profile, LANG: "en_US.UTF-8" },
+        },
+      );
+      child.once("error", fail);
+      child.once("exit", fail);
+    });
+    return checkedPreview(value);
   } finally {
-    rendering--;
-    queue.shift()?.();
-    if (!rendering) {
-      idle = setTimeout(() => {
-        const current = browser;
-        browser = undefined;
-        void current?.then((b) => b.close()).catch(() => {});
-      }, 60_000);
-      idle.unref();
+    clearTimeout(timer);
+    server.close();
+    server.closeAllConnections();
+    if (child?.pid && child.exitCode === null && child.signalCode === null) {
+      const done = once(child, "exit").catch(() => {});
+      child.kill("SIGTERM");
+      const force = setTimeout(() => child?.kill("SIGKILL"), 1500);
+      await done;
+      clearTimeout(force);
     }
+    await rm(profile, { force: true, recursive: true, maxRetries: 3 });
   }
 }

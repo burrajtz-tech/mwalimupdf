@@ -1,10 +1,10 @@
 # MwalimuPDF
 
-MwalimuPDF helps Tanzanian teachers prepare schemes of work, lesson plans and logbooks in English and Kiswahili. Teachers preview up to two watermarked pages. Full PDF and Word exports require an administrator to confirm payment or grant an exemption.
+MwalimuPDF helps Tanzanian teachers prepare schemes of work, lesson plans and logbooks in English and Kiswahili. Teachers preview up to two watermarked pages. Full PDF and Word exports require an administrator to confirm payment.
 
 ## Cloudflare Pages at mwalimupdf.pages.dev
 
-Connect the repository root on branch `main`. Select framework preset **None**, build command `npm run build:pages`, output directory `pages-release` and Node.js 24. The standard `npm run build` also selects Pages when Cloudflare sets `CF_PAGES=1`. The build produces a Pages Function in advanced mode and static assets. The root `wrangler.jsonc` configures Browser Run and Node compatibility.
+Connect the repository root on branch `main`. Select framework preset **None**, build command `npm run build:pages`, output directory `pages-release` and Node.js 24. The standard `npm run build` also selects Pages when Cloudflare sets `CF_PAGES=1`. The build produces a Pages Function in advanced mode and static assets. The root `wrangler.jsonc` configures Node compatibility. Free Preview requires the [private PDF renderer](DEPLOYMENT.md#private-pdf-renderer).
 
 Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the authorized independent backend in the Pages build environment. Set the matching `SUPABASE_SERVICE_ROLE_KEY` as an encrypted server secret. Verify the schema and Google OAuth redirects before release. The build requires explicit public settings. Do not leave the build command blank. Generated output and local records are excluded from Git.
 
@@ -12,7 +12,7 @@ Test with `npm run build:pages` followed by `npx wrangler pages dev pages-releas
 
 ## Separate deployment to Workers
 
-Use **Workers with Static Assets**, a hosted Supabase project and a Browser Run binding. Follow [the deployment guide](DEPLOYMENT.md) to configure the database, GitHub builds, credentials and first administrator.
+Use **Workers with Static Assets**, a hosted Supabase project and a private PDF renderer. Follow [the deployment guide](DEPLOYMENT.md) to configure the database, GitHub builds, credentials and first administrator.
 
 | Setting | Value |
 | --- | --- |

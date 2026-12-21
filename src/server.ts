@@ -61,3 +61,11 @@ export default {
 };
 
 export { localPreview as previewBuild } from "./lib/environment";
+
+// Node build export used only by scripts/pdf-renderer.mjs, never a public RPC.
+export async function renderPrivatePreview(
+  props: import("./lib/preview-pages.server").PreviewInput,
+) {
+  if (import.meta.env.MODE === "cloudflare") throw new Error("Node renderer required");
+  return (await import("./lib/preview.server")).renderPreview(props);
+}

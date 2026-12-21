@@ -3,6 +3,5 @@
   "name": "mwalimupdf",
   "pages_build_output_dir": "./pages-release",
   "compatibility_date": "2026-06-15",
-  "compatibility_flags": ["nodejs_compat"],
-  "browser": { "binding": "BROWSER" }
+  "compatibility_flags": ["nodejs_compat"]
 }

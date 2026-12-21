@@ -1,11 +1,13 @@
-export type OrderAccess = { status: string; provider: string | null };
+export type OrderAccess = { status: string; provider: string | null; paid_at?: string | null };
 
 export function canDownload(order: OrderAccess) {
-  return order.status === "exempt" || (order.status === "paid" && order.provider !== "demo");
+  return order.status === "paid" && order.provider !== "demo" && !!order.paid_at;
 }
 
 export function displayStatus(order: OrderAccess) {
-  return order.provider === "demo" && order.status === "paid" ? "pending" : order.status;
+  if (order.status === "exempt" || (order.status === "paid" && !canDownload(order)))
+    return "pending";
+  return order.status;
 }
 
 export const ACTIVITY_POLL = 30_000;
@@ -18,7 +20,7 @@ export function orderStage(
   },
   now = Date.now(),
 ) {
-  if (canDownload(order)) return order.status === "exempt" ? "Exempt" : "Paid";
+  if (canDownload(order)) return "Paid";
   if (order.payment_submitted_at) return "Verify payment";
   if (
     order.checkout_at &&

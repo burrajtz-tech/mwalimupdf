@@ -45,7 +45,7 @@ function Orders() {
       const { data, error } = await supabase
         .from("document_orders")
         .select(
-          "id, reference, options, teacher_name, school_name, phone_number, user_id, provider, status, amount_tzs, created_at, previewed_at, checkout_at, payment_submitted_at, payment_reference, document_categories(name_en), subjects(name), classes(name)",
+          "id, reference, options, teacher_name, school_name, phone_number, user_id, provider, status, paid_at, amount_tzs, created_at, previewed_at, checkout_at, payment_submitted_at, payment_reference, document_categories(name_en), subjects(name), classes(name)",
         )
         .order("latest_activity_at", { ascending: false })
         .limit(1000);
@@ -54,7 +54,7 @@ function Orders() {
     },
   });
   type Order = NonNullable<typeof data>[number];
-  type Approval = { order: Order; status: "paid" | "exempt" };
+  type Approval = { order: Order; status: "paid" };
   const [approval, setApproval] = useState<Approval | null>(null);
   const seen = useRef<Set<string> | null>(null);
   const [, tick] = useState(0);
@@ -76,11 +76,11 @@ function Orders() {
         .from("document_orders")
         .update({
           status,
-          paid_at: status === "paid" ? new Date().toISOString() : null,
+          paid_at: new Date().toISOString(),
           ...(order.provider === "demo" ? { provider: "manual" } : {}),
         })
         .eq("id", order.id)
-        .eq("status", "pending");
+        .eq("status", order.status);
       // Reject a stale verification if the teacher corrected the transaction ID.
       const unchanged = order.payment_reference
         ? update.eq("payment_reference", order.payment_reference)
@@ -318,19 +318,10 @@ function Orders() {
                     </p>
                   </div>
                   <div className="flex flex-wrap content-start gap-2 sm:col-span-2 lg:col-span-1">
-                    {o.status === "pending" && (
-                      <>
-                        <Button size="sm" onClick={() => showApproval(o, "paid")}>
-                          Mark paid
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => showApproval(o, "exempt")}
-                        >
-                          Exempt
-                        </Button>
-                      </>
+                    {!canDownload(o) && ["pending", "exempt", "paid"].includes(o.status) && (
+                      <Button size="sm" onClick={() => showApproval(o, "paid")}>
+                        Mark paid
+                      </Button>
                     )}
                     <Button size="sm" variant="outline" onClick={() => sendSms(o)}>
                       {localPreview ? "Preview SMS" : "SMS teacher"}
@@ -353,13 +344,10 @@ function Orders() {
       >
         {approval && (
           <DialogContent className="w-[94%] [overflow-wrap:anywhere]">
-            <DialogTitle>
-              {approval.status === "paid" ? "Confirm payment received" : "Grant free access?"}
-            </DialogTitle>
+            <DialogTitle>Confirm payment received</DialogTitle>
             <DialogDescription>
-              {approval.status === "paid"
-                ? "Check your merchant statement before unlocking the full document. A submitted transaction ID alone does not confirm payment."
-                : "This lets the teacher download the full document without payment. The exemption will be logged."}
+              Check your merchant statement before unlocking the full document. A submitted
+              transaction ID alone does not confirm payment.
             </DialogDescription>
             <div className="space-y-1 bg-secondary p-4 text-sm">
               <p className="font-semibold">
@@ -385,7 +373,7 @@ function Orders() {
                 Cancel
               </Button>
               <Button disabled={setStatus.isPending} onClick={() => setStatus.mutate(approval)}>
-                {approval.status === "paid" ? "Confirm payment" : "Confirm exemption"}
+                Confirm payment
               </Button>
             </div>
           </DialogContent>

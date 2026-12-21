@@ -20,7 +20,8 @@
     "preview:cloudflare": "vite preview --mode cloudflare",
     "test:cloudflare": "node scripts/smoke-worker.mjs",
     "test:migrations": "node scripts/test-migrations.mjs",
-    "build:pages": "node scripts/build.mjs --pages"
+    "build:pages": "node scripts/build.mjs --pages",
+    "start:renderer": "node scripts/pdf-renderer.mjs"
   },
   "overrides": {
     "shell-quote": ">=1.11.0",
@@ -29,7 +30,6 @@
     }
   },
   "dependencies": {
-    "@cloudflare/playwright": "1.4.0",
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource-variable/fraunces": "^5.2.0",
     "@hono/node-server": "2.1.13",
@@ -78,7 +78,6 @@
     "input-otp": "^1.4.2",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.575.0",
-    "playwright-core": "^1.66.0",
     "react": "^19.2.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.0",

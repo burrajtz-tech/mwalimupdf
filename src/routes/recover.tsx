@@ -108,7 +108,7 @@ function Recover() {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {o.year} · {new Date(o.created_at).toLocaleDateString("en-GB")} ·{" "}
-                      {o.status === "paid" || o.status === "exempt"
+                      {o.status === "paid"
                         ? lang === "sw"
                           ? "Tayari kupakua"
                           : "Ready to download"

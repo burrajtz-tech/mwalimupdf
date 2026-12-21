@@ -11,6 +11,7 @@ const root = path.resolve("dist/server");
 const config = JSON.parse(await readFile(path.join(root, "wrangler.json"), "utf8"));
 const assets = path.resolve(root, config.assets.directory);
 const secret = randomUUID();
+const rendererSecret = randomUUID();
 const token = randomUUID();
 const base = "https://test.invalid";
 const marker = "private-lesson-fixture";
@@ -70,14 +71,25 @@ const worker = new Miniflare(
         .filter((name) => name.endsWith(".js"))
         .map((name) => "assets/" + name),
     ].map((name) => ({ type: "ESModule", path: path.resolve(root, name) })),
-    bindings: { SUPABASE_SERVICE_ROLE_KEY: secret },
-    browserRendering: config.browser,
+    bindings: {
+      SUPABASE_SERVICE_ROLE_KEY: secret,
+      PDF_RENDERER_URL: "https://renderer.invalid",
+      PDF_RENDERER_SECRET: rendererSecret,
+    },
     assets: {
       directory: assets,
       routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: false },
     },
     outboundService: async (request) => {
       const url = new URL(request.url);
+      if (url.href === "https://renderer.invalid/internal/preview") {
+        assert.equal(request.headers.get("authorization"), "Bearer " + rendererSecret);
+        assert.equal(request.method, "POST");
+        assert.ok((await request.text()).includes(marker));
+        requests.add("renderer");
+        const page = "data:image/jpeg;base64,/9j/2Q==";
+        return Response.json({ total: 4, pages: [page, page] });
+      }
       const table = url.pathname.split("/").at(-1);
       const admin = request.headers.get("apikey") === secret;
       requests.add(table);
@@ -108,6 +120,7 @@ const worker = new Miniflare(
                   options: {},
                   arrangement: [],
                   status,
+                  paid_at: status === "paid" ? "2026-01-01T00:00:00Z" : null,
                   provider: "mpesa",
                 },
               ]
@@ -125,6 +138,7 @@ try {
   async function read(route, init) {
     const response = await worker.dispatchFetch(base + route, { redirect: "manual", ...init });
     const body = await response.text();
+    assert.ok(!body.includes(rendererSecret));
     assert.ok(!body.includes(secret), "A runtime-only credential appeared in a response");
     return { code: response.status, headers: response.headers, body };
   }
@@ -167,13 +181,15 @@ try {
     paid.body.includes(marker) && paid.body.includes("full"),
     "Paid fixture was not rendered",
   );
-  if (process.argv.includes("--browser")) {
+  assert.ok(!requests.has("renderer"));
+  {
     status = "pending";
     const locked = await getDocument();
     assert.equal(locked.code, 200);
-    assert.ok(!locked.body.includes(marker));
+    assert.ok(requests.has("renderer"));
     assert.equal((locked.body.match(/data:image\/jpeg;base64,/g) ?? []).length, 2);
-    console.log("Browser Run returned two protected JPEG pages.");
+    assert.ok(!locked.body.includes(marker));
+    assert.ok(!locked.body.includes("data:application/pdf"));
   }
   assert.ok(!incorrectAccess);
   console.log("Worker passed SSR, static asset, privacy, access and paid document checks.");

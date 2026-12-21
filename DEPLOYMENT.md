@@ -2,7 +2,7 @@
 
 ## Cloudflare Pages at mwalimupdf.pages.dev
 
-Connect the repository root on branch `main`. Select framework preset **None**, build command `npm run build:pages`, output directory `pages-release` and Node.js 24. The standard `npm run build` also selects Pages when Cloudflare sets `CF_PAGES=1`. The build produces a Pages Function in advanced mode and static assets. The root `wrangler.jsonc` configures Browser Run and Node compatibility.
+Connect the repository root on branch `main`. Select framework preset **None**, build command `npm run build:pages`, output directory `pages-release` and Node.js 24. The standard `npm run build` also selects Pages when Cloudflare sets `CF_PAGES=1`. The build produces a Pages Function in advanced mode and static assets. The root `wrangler.jsonc` configures Node compatibility. Free Preview requires the [private PDF renderer](DEPLOYMENT.md#private-pdf-renderer).
 
 Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the authorized independent backend in the Pages build environment. Set the matching `SUPABASE_SERVICE_ROLE_KEY` as an encrypted server secret. Verify the schema and Google OAuth redirects before release. The build requires explicit public settings. Do not leave the build command blank. Generated output and local records are excluded from Git.
 
@@ -10,7 +10,7 @@ Test with `npm run build:pages` followed by `npx wrangler pages dev pages-releas
 
 ## Separate deployment to Workers
 
-Use **Cloudflare Workers with Static Assets** for the TanStack Start application. The server renders pages, checks document access and handles payment submissions. A static upload of the browser files alone cannot perform those functions. Hosted Supabase supplies PostgreSQL and authentication. Cloudflare Browser Run renders watermarked previews.
+Use **Cloudflare Workers with Static Assets** for the TanStack Start application. The server renders pages, checks document access and handles payment submissions. A static upload of the browser files alone cannot perform those functions. Hosted Supabase supplies PostgreSQL and authentication. The private Node renderer generates watermarked previews.
 
 ## 1. Set up Workers Builds
 
@@ -32,7 +32,11 @@ In **Workers & Pages**, create a **Worker** and connect the GitHub repository. S
 
 The deploy script runs `wrangler deploy --config dist/server/wrangler.json`. The Vite plugin writes this file with both output paths. Build and deploy from the same checkout. The Node build and Cloudflare build each replace `dist/`. Run the Cloudflare build last. For Pages, use the settings at the top of this guide.
 
-The repository sets `nodejs_compat`, declares the `BROWSER` binding and disables version preview URLs. Check Browser Run availability, concurrency and usage limits for the account before launch. Each unpaid preview uses a browser session. The generated Worker does not start a Node listener or persist files to local disk.
+## Private PDF renderer
+
+On a trusted host with sandboxed Chromium and Node.js 24, build the same commit with `npm ci` and `npm run build` outside Pages. Set `CHROMIUM_PATH` if Chromium is outside the standard Linux paths. Set a random `PDF_RENDERER_SECRET` of at least 32 characters and run `npm run start:renderer`. The listener defaults to 127.0.0.1 on port 3100. Use a TLS reverse proxy with a timeout over 50 seconds and a 24 MiB request limit. Restrict access to the app. Never log request bodies or authorization headers. The renderer handles private teaching data and needs no database credentials.
+
+Set both runtime values below on Pages or Workers. Keep them out of client builds. Without the renderer, unpaid previews fail closed. The standalone Node app runs Chromium directly and needs neither runtime value.
 
 ## 2. Set variables in the right place
 
@@ -44,7 +48,8 @@ Use keys from **one** Supabase project. Every value with a `VITE_` prefix can ap
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Workers Builds → build variables | Required publishable key or legacy `anon` JWT |
 | `SUPABASE_SERVICE_ROLE_KEY` | Worker → Settings → Variables and Secrets → Secret | Required server key, either a Supabase secret key or the legacy `service_role` JWT. This bypasses row-level security |
 | `LOVABLE_API_KEY` | Worker → Settings → Variables and Secrets → Secret | Optional for administrator AI syllabus drafting through the Lovable gateway. Workbook uploads work without it |
-| `BROWSER` | Worker binding configured in `wrangler.worker.jsonc` | Browser Run resource. No key or text value is needed |
+| `PDF_RENDERER_URL` | Server runtime | Trusted HTTPS origin serving POST /internal/preview |
+| `PDF_RENDERER_SECRET` | Encrypted runtime secret | Same random key as the renderer |
 | `NODE_VERSION` | Build variable, if needed | Use `24` if the build image overrides `.nvmrc` |
 
 The Worker reuses the two public build values for server calls. Changing either requires a new build. Set runtime secrets before enabling real traffic. Store them only in the Worker, never in build variables, source files, issue reports, screenshots or GitHub Actions logs. Use separate projects and credentials for staging and production.
@@ -85,12 +90,9 @@ npm run test:migrations
 npm run build:cloudflare
 npm run check:cloudflare
 npm run test:cloudflare
-npm run test:cloudflare -- --browser
 ```
 
-The migration test creates a temporary local database. The Wrangler check is a dry run. The Worker smoke test intercepts outgoing database calls and uses fictional records. The optional last test starts local Chromium through Miniflare and may download a browser on first use. It verifies that an unpaid response contains only two JPEG previews and excludes protected lesson text.
-
-In local testing with system Chromium, Miniflare logged a WebSocket disconnect during browser shutdown after both page captures had completed. The preview tests passed. Check the hosted Browser Run logs during staging. Investigate any disconnect before both expected images are returned.
+The migration test creates a temporary local database. The Wrangler check is a dry run. The Worker smoke test intercepts outgoing database calls and uses fictional records. The smoke test stubs the renderer and checks that unpaid responses contain only two JPEG previews and exclude protected lesson text. Verify real rendering separately.
 
 For interactive testing, copy `.dev.vars.example` to the ignored `.dev.vars` and set a test project's server key. Use matching public values for the build, then run `npm run preview:cloudflare`. Treat all files in `dist/` as private build output. Wrangler uploads the configured Worker modules and static assets. Keep the entire build directory out of source control.
 
@@ -108,4 +110,4 @@ For a manual release, use `npx wrangler login` with your Cloudflare account. Add
 
 The npm package named `xlsx` in this project resolves to the pinned community distribution `@e965/xlsx@0.20.3` of SheetJS. The older npm release lacks fixes for spreadsheet parsing advisories. The lockfile pins package integrity. The local Tinbase mail dependency uses a patched Nodemailer override. Recheck workbook round trips, local account recovery and both builds when updating either dependency.
 
-See [Cloudflare's TanStack Start guide](https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/), [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/), [Browser Run](https://developers.cloudflare.com/browser-rendering/) and [Supabase API keys](https://supabase.com/docs/guides/api/api-keys).
+See [Cloudflare's TanStack Start guide](https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/), [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/), [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) and [Supabase API keys](https://supabase.com/docs/guides/api/api-keys).

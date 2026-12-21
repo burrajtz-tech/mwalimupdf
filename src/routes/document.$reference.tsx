@@ -103,6 +103,16 @@ function DocumentPage() {
   const unlocked = allowed && doc.data?.kind === "full";
   const preview = !allowed && doc.data?.kind === "preview" ? doc.data : null;
   const hasPreview = !!preview;
+  useEffect(() => {
+    if (unlocked) return;
+    const blockPrint = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", blockPrint, true);
+    return () => window.removeEventListener("keydown", blockPrint, true);
+  }, [unlocked]);
   const [zoom, setZoom] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState({
@@ -177,7 +187,7 @@ function DocumentPage() {
   };
 
   return (
-    <main className="bg-muted/50 pb-10">
+    <main className="bg-muted/50 pb-10" data-free-preview={unlocked ? undefined : ""}>
       <div className="no-print mx-auto max-w-6xl px-4 py-6">
         {batch && (
           <section className="mb-4 grid min-w-0 gap-3 rounded-2xl bg-card p-5">
@@ -370,6 +380,7 @@ function DocumentPage() {
           <div className="overflow-auto">
             {preview.pages.map((src, i) => (
               <figure
+                onContextMenu={(event) => event.preventDefault()}
                 key={i}
                 className="mb-6 mx-auto"
                 style={{

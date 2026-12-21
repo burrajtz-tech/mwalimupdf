@@ -25,11 +25,11 @@ describe("document access", () => {
     expect(canDownload(submitted)).toBe(false);
   });
 
-  it("keeps paid and explicitly exempt orders available", () => {
-    for (const status of ["paid", "exempt"]) {
-      expect(canDownload({ status, provider: null })).toBe(true);
-      expect(canDownload({ ...order, status })).toBe(true);
-    }
+  it("requires a verified payment for clean exports", () => {
+    expect(canDownload({ ...order, status: "paid", paid_at: at })).toBe(true);
+    expect(canDownload({ ...order, status: "paid", paid_at: null })).toBe(false);
+    expect(canDownload({ ...order, status: "exempt", paid_at: at })).toBe(false);
+    expect(canDownload({ ...order, status: "paid", provider: "demo", paid_at: at })).toBe(false);
   });
 
   it("distinguishes a visible preview, an older preview, checkout and verified payment", () => {
@@ -37,7 +37,10 @@ describe("document access", () => {
     expect(orderStage(order, now + 61000)).toBe("Previewed");
     expect(orderStage({ ...order, checkout_at: at }, now)).toBe("Checkout started");
     expect(
-      orderStage({ ...order, checkout_at: at, payment_submitted_at: at, status: "paid" }, now),
+      orderStage(
+        { ...order, checkout_at: at, payment_submitted_at: at, status: "paid", paid_at: at },
+        now,
+      ),
     ).toBe("Paid");
   });
 

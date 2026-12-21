@@ -1,3 +1,4 @@
+import { canDownload } from "@/lib/document-access";
 import { batchOf } from "@/lib/bulk";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -26,7 +27,7 @@ function Dashboard() {
       const { data, error } = await supabase
         .from("document_orders")
         .select(
-          "reference, options, recovery_token, status, amount_tzs, created_at, document_categories(name_en), subjects(name), classes(name)",
+          "reference, options, recovery_token, status, paid_at, provider, amount_tzs, created_at, document_categories(name_en), subjects(name), classes(name)",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
@@ -74,9 +75,9 @@ function Dashboard() {
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 px-2.5 py-0.5 text-xs font-semibold ${o.status === "pending" ? "bg-muted" : "bg-primary text-primary-foreground"}`}
+                  className={`shrink-0 px-2.5 py-0.5 text-xs font-semibold ${!canDownload(o) ? "bg-muted" : "bg-primary text-primary-foreground"}`}
                 >
-                  {o.status === "pending" ? "Preview · " + formatTZS(o.amount_tzs) : o.status}
+                  {!canDownload(o) ? "Preview · " + formatTZS(o.amount_tzs) : o.status}
                 </span>
               </Link>
             </li>

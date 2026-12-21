@@ -18,7 +18,7 @@ export default defineConfig(({ mode, command }) => {
       alias: worker
         ? [
             {
-              find: /^\.\/preview\.server$/,
+              find: /^\.\/(?:lib\/)?preview\.server$/,
               replacement: fileURLToPath(
                 new URL("./src/lib/preview-cloudflare.server.ts", import.meta.url),
               ),
@@ -31,7 +31,7 @@ export default defineConfig(({ mode, command }) => {
           envPrefix: ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"],
           build: { minify: true },
         }
-      : { ssr: { external: ["playwright-core"] } }),
+      : {}),
     plugins: [
       ...(worker
         ? cloudflare({

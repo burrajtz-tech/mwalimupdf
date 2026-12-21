@@ -78,6 +78,7 @@ function Page({
   const h = landscape ? "210mm" : "297mm";
   return (
     <div
+      data-preview-interior={locked ? "" : undefined}
       data-orientation={landscape ? "landscape" : "portrait"}
       className="doc-page relative mx-auto mb-6 overflow-hidden bg-paper text-ink shadow-lg"
       style={{
@@ -129,21 +130,6 @@ function Page({
         </div>
       )}
       {children}
-      {locked && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 grid select-none grid-cols-2 place-items-center gap-8 overflow-hidden"
-        >
-          {Array.from({ length: 6 }).map((_, i) => (
-            <span
-              key={i}
-              className="-rotate-30 whitespace-nowrap font-display text-5xl font-bold text-watermark"
-            >
-              MwalimuPDF · PREVIEW
-            </span>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
