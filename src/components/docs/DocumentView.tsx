@@ -380,6 +380,13 @@ function breakLabel(
   return `${up(b.name)}${up(b.name).includes(kind) ? "" : ` — ${docLabel(kind, language)}`} (${f(b.start)} – ${f(b.end)})`;
 }
 
+function schemeRows(programme: PlannedProps["programme"], terms: Term[], truncated = false) {
+  const rows = withBreaks(programme.rows, terms);
+  // A shortened preview may end weeks before the actual final activity.
+  if (truncated || !rows.length) return rows;
+  return [...rows, { kind: "final" as const, id: "scheme-final-exams" }];
+}
+
 const isLegacy = (items: Item[]) =>
   items.length > 0 && weeklyData(items[0]?.document_data)?.format === "legacy";
 
@@ -393,7 +400,7 @@ function LegacyScheme({
   language = "en",
 }: PlannedProps) {
   const t = (text: string) => docLabel(text, language);
-  const rows = withBreaks(programme.rows, terms);
+  const rows = schemeRows(programme, terms, truncated);
   const cols = [
     "Competence",
     "General Objective",
@@ -467,7 +474,7 @@ function LegacyScheme({
                   return (
                     <tr data-scheme-break>
                       <td colSpan={13} className="text-center font-bold bg-muted">
-                        {breakLabel(r, language)}
+                        {r.kind === "final" ? "REVISIONS & FINAL EXAMS" : breakLabel(r, language)}
                       </td>
                     </tr>
                   );
@@ -517,7 +524,7 @@ function Scheme(props: PlannedProps) {
   if (props.legacy) return <LegacyScheme {...props} />;
   const { header, programme, terms, locked, options, truncated, language = "en" } = props;
   const t = (text: string) => docLabel(text, language);
-  const rows = withBreaks(programme.rows, terms);
+  const rows = schemeRows(programme, terms, truncated);
   const cols = [
     "Main Competence",
     "Specific Competence",
@@ -642,7 +649,7 @@ function Scheme(props: PlannedProps) {
                   return (
                     <tr data-scheme-break>
                       <td colSpan={12} className="text-center font-bold bg-muted">
-                        {breakLabel(r, language)}
+                        {r.kind === "final" ? "REVISIONS & FINAL EXAMS" : breakLabel(r, language)}
                       </td>
                     </tr>
                   );
