@@ -13,16 +13,21 @@ function stamp(canvas: HTMLCanvasElement) {
   ctx.translate(width / 2, height / 2);
   ctx.rotate(-Math.atan2(height, width));
   ctx.font = "900 100px Arial, sans-serif";
-  const lines = ["pay to download,", "pay to remove watermark,", "mwalimupdf preview"];
+  const lines = [
+    "pay to unlock more pages,",
+    "pay to download,",
+    "pay to remove watermark,",
+    "mwalimupdf",
+  ];
   const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
   const size = (100 * Math.hypot(width, height) * 0.68) / widest;
   ctx.font = "900 " + size + "px Arial, sans-serif";
-  ctx.globalAlpha = 0.7;
+  ctx.globalAlpha = 0.4;
   ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = "#0000ff";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  lines.forEach((line, i) => ctx.fillText(line, 0, (i - 1) * size * 1.1));
+  lines.forEach((line, i) => ctx.fillText(line, 0, (i - (lines.length - 1) / 2) * size * 1.1));
   ctx.restore();
 }
 
