@@ -27,15 +27,11 @@ export const planningTopics = createServerFn({ method: "GET" })
     const { readItems } = await import("./orders.server");
     const { programmeItems } = await import("./programme");
     const items = await readItems(data.subject, data.grade);
-    // Show only what the ordering and capacity steps need. The detailed lesson
-    // content, teaching activities and assessments stay on the server.
+    const { activityGroups, describeActivities } = await import("./activity-order");
+    const groups = activityGroups(items);
     return {
-      topics: items.map(({ id, main_activity, specific_competence, periods }) => ({
-        id,
-        main_activity,
-        specific_competence,
-        periods,
-      })),
+      topics: describeActivities(groups),
       loads: programmeItems(items).map((i) => i.periods),
+      customLoads: programmeItems(groups.flatMap((g) => g.rows)).map((i) => i.periods),
     };
   });

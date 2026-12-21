@@ -22,6 +22,10 @@ const createSchema = z.object({
   arrangement: z.array(z.string().uuid()).max(500),
   options: z
     .object({
+      activity_order: z
+        .array(z.string().regex(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}(?::\d{1,4})?$/i))
+        .max(2000)
+        .optional(),
       textbook_references: z.array(z.string().trim().min(1).max(250)).optional(),
       textbook_reference: z.string().trim().max(250).optional(),
       orientation_weeks: z.number().int().min(0).max(8).optional(),
@@ -70,6 +74,18 @@ export const createOrder = createServerFn({ method: "POST" })
       .single();
     if (!subject?.registered_class_ids.includes(data.class_id))
       throw new Error("Choose a registered class for this subject.");
+    if (data.options.activity_order?.length) {
+      const { readItems } = await import("./orders.server");
+      const { activityGroups } = await import("./activity-order");
+      const available = new Set(
+        activityGroups(await readItems(data.subject_id, data.class_id)).map((g) => g.id),
+      );
+      if (
+        data.arrangement.length ||
+        data.options.activity_order.some((id) => !available.delete(id))
+      )
+        throw new Error("The activity list changed. Please review your teaching order.");
+    }
     if (data.options.orientation_weeks) {
       const { data: chosen } = await supabaseAdmin
         .from("classes")

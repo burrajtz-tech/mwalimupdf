@@ -3,8 +3,8 @@ import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { Checkbox } from "@/components/ui/checkbox";
-import { arrangeGroups, groupTopics, isALevel, yearLabel } from "@/lib/academic-year";
+import { ActivityOrder } from "@/components/ActivityOrder";
+import { isALevel, yearLabel } from "@/lib/academic-year";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -152,15 +152,13 @@ function Wizard() {
     pc.data?.period_minutes ?? 40,
   );
   const [custom, setCustom] = useState(false);
-  const [picked, setPicked] = useState<number[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const content = useQuery(contentQuery(f.subject_id, f.class_id));
-  const groups = groupTopics(content.data?.topics ?? []);
   useEffect(() => {
     setPicked([]);
-  }, [content.data]);
-  const togglePick = (g: number) =>
-    setPicked((p) => (p.includes(g) ? p.filter((x) => x !== g) : [...p, g]));
+  }, [f.subject_id, f.class_id]);
+  const hasOrder = custom && picked.length > 0;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setF({ ...f, [k]: k === "year" ? Number(e.target.value) : e.target.value });
 
@@ -174,7 +172,7 @@ function Wizard() {
     )
       return null;
     return estimateProgramme({
-      loads: content.data.loads,
+      loads: hasOrder ? content.data.customLoads : content.data.loads,
       terms: calendar.data,
       klass: className,
       subject: selectedSubject?.name ?? "",
@@ -187,6 +185,7 @@ function Wizard() {
     });
   }, [
     content.data,
+    hasOrder,
     calendar.data,
     pc.data,
     validYear,
@@ -220,8 +219,9 @@ function Wizard() {
           teacher_name: f.teacher_name,
           school_name: f.school_name,
           phone_number: f.phone_number.replace(/\s/g, ""),
-          arrangement: custom && picked.length ? arrangeGroups(groups, picked) : [],
+          arrangement: [],
           options: {
+            ...(hasOrder ? { activity_order: picked } : {}),
             payment_provider: paymentProvider || detectNetwork(f.phone_number) || undefined,
             ...(cat.layout !== "logbook" && references.length
               ? { textbook_references: references }
@@ -275,7 +275,11 @@ function Wizard() {
           lang === "sw" ? "Mawasiliano" : "Contacts",
         ]}
         step={step}
-        canVisit={(target) => target === 1 || (!!step1Ok && !!content.data?.topics.length)}
+        canVisit={(target) =>
+          target === 1 ||
+          (target === 2 && step === 3) ||
+          (!!step1Ok && !!content.data?.topics.length)
+        }
         onVisit={setStep}
       />
       <div className="mt-7 bg-card">
@@ -613,58 +617,24 @@ function Wizard() {
               <Button variant={custom ? "default" : "outline"} onClick={() => setCustom(true)}>
                 {t("customArr")}
               </Button>
-              <Button className="ml-auto" onClick={() => setStep(3)}>
+              <Button className="ml-auto" disabled={!step1Ok} onClick={() => setStep(3)}>
                 {t("next")}
               </Button>
             </div>
-            {custom && (
-              <p className="mt-3 text-xs text-muted-foreground">
-                Tick topics in the order you will teach them. Unticked topics follow in the usual
-                order.
+            {plan?.shortage && (
+              <p role="alert" className="text-sm text-destructive">
+                {lang === "sw"
+                  ? "Vipindi havitoshi kwa mpangilio huu. Tumia mpangilio wa kawaida au hakiki ratiba."
+                  : "Too few periods for this order. Use default order or check the timetable."}
               </p>
             )}
-            <ol className="mt-4 space-y-2">
-              {groups
-                .map((_, g) => g)
-                .map((g) => {
-                  const grp = groups[g] ?? [];
-                  const first = grp[0];
-                  if (!first) return null;
-                  const pos = picked.indexOf(g);
-                  const periods = grp.reduce((n, x) => n + x.periods, 0);
-                  return (
-                    <li
-                      key={first.id}
-                      className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border p-3"
-                    >
-                      {custom ? (
-                        <label className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center">
-                          <Checkbox
-                            checked={pos >= 0}
-                            onCheckedChange={() => togglePick(g)}
-                            aria-label={`Choose ${first.main_activity}`}
-                            className="size-6 [&_svg]:hidden"
-                          />
-                          {pos >= 0 && (
-                            <span className="pointer-events-none absolute text-xs font-bold text-primary-foreground">
-                              {pos + 1}
-                            </span>
-                          )}
-                        </label>
-                      ) : (
-                        <span className="w-6 text-center text-sm font-semibold">{g + 1}</span>
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">{first.main_activity}</p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {grp.length > 1 ? `${grp.length} parts · ` : ""}
-                          {first.specific_competence} · {periods} periods
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-            </ol>
+            <ActivityOrder
+              topics={content.data?.topics ?? []}
+              custom={custom}
+              picked={picked}
+              onChange={setPicked}
+              sw={lang === "sw"}
+            />
           </div>
         )}
         {step === 3 && (
@@ -720,7 +690,7 @@ function Wizard() {
         </Button>
         {step < 3 ? (
           <Button
-            disabled={step === 1 && (!step1Ok || !content.data?.topics.length)}
+            disabled={!step1Ok || !content.data?.topics.length}
             onClick={() => setStep(step + 1)}
           >
             {t("next")}

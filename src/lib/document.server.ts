@@ -1,7 +1,9 @@
+import type { Json } from "@/integrations/supabase/types";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { DocOptions } from "@/components/docs/DocumentView";
 import { readItems, type readOrder } from "./orders.server";
 import { yearLabel, yearRange } from "./academic-year";
+import { orderedActivities } from "./activity-order";
 import { canDownload } from "./document-access";
 
 export async function loadDocument(order: NonNullable<Awaited<ReturnType<typeof readOrder>>>) {
@@ -34,6 +36,7 @@ export async function loadDocument(order: NonNullable<Awaited<ReturnType<typeof 
     return row ? [row] : [];
   });
   items.push(...remaining.values());
+  const selected = (order.options as { activity_order?: string[] } | null)?.activity_order;
   const props = {
     layout: category.data.layout,
     header: {
@@ -43,7 +46,12 @@ export async function loadDocument(order: NonNullable<Awaited<ReturnType<typeof 
       klass: grade.data.name,
       year: yearLabel(order.year, grade.data.level),
     },
-    items,
+    items: selected?.length
+      ? orderedActivities(raw, selected).map((row) => ({
+          ...row,
+          document_data: row.document_data as Json,
+        }))
+      : items,
     terms: calendar.data,
     periodsPerWeek: period.data?.periods_per_week ?? 4,
     periodMinutes: period.data?.period_minutes ?? 40,
